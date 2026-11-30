@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Locale } from '@/lib/i18n/config';
-import { PrivacyContent } from '@/components/legal/PrivacyContent';
+import { getPrivacyLastUpdated, PrivacyContent } from '@/components/legal/PrivacyContent';
 import { LegalDocumentPage } from '@/components/legal/LegalDocumentPage';
 import { generateLegalPageMetadata } from '@/modules/legal/page-helpers';
 
@@ -16,7 +16,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ lang: 
   const { lang } = await params;
 
   return (
-    <LegalDocumentPage locale={lang} titleKey="privacy">
+    <LegalDocumentPage locale={lang} titleKey="privacy" lastUpdated={getPrivacyLastUpdated(lang)}>
       <PrivacyContent locale={lang} />
     </LegalDocumentPage>
   );

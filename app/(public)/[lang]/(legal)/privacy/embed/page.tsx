@@ -1,4 +1,4 @@
-import { PrivacyContent } from '@/components/legal/PrivacyContent';
+import { getPrivacyLastUpdated, PrivacyContent } from '@/components/legal/PrivacyContent';
 import { Metadata } from 'next';
 import type { Locale } from '@/lib/i18n/config';
 
@@ -21,6 +21,7 @@ export default async function PrivacyEmbedPage({
     <div className="min-h-screen bg-background text-foreground">
       <main className="container mx-auto px-4 py-8">
         <article className="max-w-4xl mx-auto">
+          <p className="mb-4 text-sm text-muted-foreground">{getPrivacyLastUpdated(lang)}</p>
           <PrivacyContent locale={lang} />
         </article>
       </main>

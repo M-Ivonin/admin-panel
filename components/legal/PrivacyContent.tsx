@@ -4,6 +4,16 @@ type PrivacyContentProps = {
   locale?: Locale;
 };
 
+const privacyLastUpdatedByLocale: Record<Locale, string> = {
+  en: 'Last updated: November 30, 2026',
+  es: 'Última actualización: 30 de noviembre de 2026',
+  pt: 'Última atualização: 30 de novembro de 2026',
+};
+
+export function getPrivacyLastUpdated(locale: Locale): string {
+  return privacyLastUpdatedByLocale[locale];
+}
+
 export function PrivacyContent({ locale = 'en' }: PrivacyContentProps) {
   if (locale === 'pt') {
     return (
@@ -99,6 +109,23 @@ export function PrivacyContent({ locale = 'en' }: PrivacyContentProps) {
           <li>Autoridades legais, quando exigido por lei.</li>
         </ul>
         <p>Como nossas operações são gerenciadas a partir de Chipre, seus dados podem ser transferidos para outros países, inclusive fora do EEE ou Brasil. Asseguramos que tais transferências estejam protegidas por cláusulas contratuais padrão e salvaguardas equivalentes.</p>
+
+        <h3>Melhores momentos no YouTube</h3>
+        <p>
+          O SirBro usa os Serviços da API do YouTube para encontrar e exibir os melhores momentos das partidas.
+          Usamos informações públicas dos vídeos, como títulos, miniaturas e nomes dos canais, para associar cada vídeo à partida correspondente.
+          Usamos seu país ou região aproximados para determinar quais vídeos estão disponíveis onde você está.
+        </p>
+        <p>
+          Quando o player incorporado do YouTube é carregado, seu dispositivo se conecta ao YouTube.
+          O Google pode receber informações como seu endereço IP e dados sobre como você interage com o player.
+          O player pode usar cookies ou tecnologias semelhantes e exibir anúncios do YouTube. Saiba mais na{' '}
+          <a className="underline" href="https://www.google.com/policies/privacy/?hl=pt-BR">Política de Privacidade do Google</a>.
+        </p>
+        <p>
+          Se tiver dúvidas sobre o uso de dados pelo SirBro ou quiser exercer seus direitos de privacidade, escreva para{' '}
+          <a className="underline" href="mailto:legal@levantemai.pro">legal@levantemai.pro</a>.
+        </p>
 
         <h2>7. Segurança de Dados</h2>
         <p>Implementamos medidas técnicas e organizacionais adequadas para proteger seus dados contra perda, uso indevido ou acesso não autorizado — incluindo criptografia, controles de acesso e sistemas de armazenamento seguro. No entanto, nenhum sistema é 100% seguro, e você usa o SirBro por sua própria conta e risco.</p>
@@ -226,6 +253,23 @@ export function PrivacyContent({ locale = 'en' }: PrivacyContentProps) {
         </ul>
         <p>Debido a que nuestras operaciones se administran desde Chipre, sus datos pueden transferirse a otros países, incluidos aquellos fuera del EEE o Brasil. Nos aseguramos de que dichas transferencias estén protegidas por cláusulas contractuales tipo y salvaguardias equivalentes.</p>
 
+        <h3>Resúmenes de partidos en YouTube</h3>
+        <p>
+          SirBro usa los Servicios de la API de YouTube para encontrar y mostrar resúmenes de partidos.
+          Usamos información pública de los videos, como los títulos, las miniaturas y los nombres de los canales, para asociar cada resumen con el partido correspondiente.
+          Usamos tu país o región aproximados para determinar qué videos están disponibles donde te encuentras.
+        </p>
+        <p>
+          Cuando se carga el reproductor integrado de YouTube, tu dispositivo se conecta a YouTube.
+          Google puede recibir información como tu dirección IP y datos sobre cómo interactúas con el reproductor.
+          El reproductor puede usar cookies o tecnologías similares y mostrar anuncios de YouTube. Consulta la{' '}
+          <a className="underline" href="https://www.google.com/policies/privacy/?hl=es-419">Política de Privacidad de Google</a> para más información.
+        </p>
+        <p>
+          Si tienes preguntas sobre el uso de datos por parte de SirBro o deseas ejercer tus derechos de privacidad, escribe a{' '}
+          <a className="underline" href="mailto:legal@levantemai.pro">legal@levantemai.pro</a>.
+        </p>
+
         <h2>7. Seguridad de los datos</h2>
         <p>Implementamos medidas técnicas y organizativas adecuadas para proteger sus datos contra la pérdida, el uso indebido o el acceso no autorizado, incluido el cifrado, los controles de acceso y los sistemas de almacenamiento seguro. Sin embargo, ningún sistema es 100% seguro y usted usa SirBro bajo su propio riesgo.</p>
 
@@ -350,6 +394,23 @@ export function PrivacyContent({ locale = 'en' }: PrivacyContentProps) {
       </ul>
       <p>Because our operations are managed from Cyprus, your data may be transferred to other countries, including outside the EEA or Brazil.</p>
       <p>We ensure such transfers are protected by standard contractual clauses and equivalent safeguards.</p>
+
+      <h3>YouTube highlights</h3>
+      <p>
+        SirBro uses YouTube API Services to find and display match highlights.
+        We use public video information such as titles, thumbnails, and channel names to match highlights to the correct match.
+        We use your approximate country or region to determine which videos are available where you are.
+      </p>
+      <p>
+        When the embedded YouTube player loads, your device connects to YouTube.
+        Google may receive information such as your IP address and information about how you interact with the player.
+        The player may use cookies or similar technologies and display ads from YouTube. Learn more in the{' '}
+        <a className="underline" href="https://www.google.com/policies/privacy/?hl=en">Google Privacy Policy</a>.
+      </p>
+      <p>
+        For questions about SirBro’s use of data or to exercise your privacy rights, email{' '}
+        <a className="underline" href="mailto:legal@levantemai.pro">legal@levantemai.pro</a>.
+      </p>
 
       <h2>7. Data Security</h2>
       <p>We implement appropriate technical and organizational measures to protect your data from loss, misuse, or unauthorized access — including encryption, access controls, and secure storage systems.</p>
