@@ -1,8 +1,8 @@
 {
   "publication": {
-    "identifier": "sirbro-terms-runtime-v2.0",
-    "version": "2.0",
-    "effectiveDate": "2026-08-26"
+    "identifier": "sirbro-terms-runtime-v2.1",
+    "version": "2.1",
+    "effectiveDate": "2026-11-30"
   },
   "locales": {
   "en": [
@@ -84,6 +84,25 @@
       "runs": [
         {
           "text": "All SirBro content and predictions are for entertainment and informational purposes only. SirBro is not a bookmaker, gambling operator, betting exchange, or payment provider. We do not accept bets or manage wagers. SirBro does not provide financial, investment, or betting advice. Any third-party offer is governed by Sections 13 to 15 below."
+        }
+      ]
+    },
+    {
+      "type": "subheading",
+      "text": "YouTube highlights"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "SirBro uses YouTube API Services to provide match highlights. By using SirBro, you agree to be bound by the "
+        },
+        {
+          "text": "YouTube Terms of Service",
+          "href": "https://www.youtube.com/t/terms"
+        },
+        {
+          "text": "."
         }
       ]
     },
@@ -567,6 +586,25 @@
       ]
     },
     {
+      "type": "subheading",
+      "text": "Resúmenes de partidos en YouTube"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "SirBro utiliza los Servicios de la API de YouTube para ofrecer resúmenes de partidos. Al usar SirBro, aceptas regirte por los "
+        },
+        {
+          "text": "Términos del Servicio de YouTube",
+          "href": "https://www.youtube.com/t/terms"
+        },
+        {
+          "text": "."
+        }
+      ]
+    },
+    {
       "type": "heading",
       "text": "3. Registro de cuenta"
     },
@@ -1042,6 +1080,25 @@
       "runs": [
         {
           "text": "Todo o conteúdo e as previsões do SirBro são informativos e destinados ao entretenimento. O SirBro não é casa de apostas, operador de jogos de azar, bolsa de apostas ou provedor de pagamentos. Não aceitamos apostas nem gerenciamos apostas. O SirBro não oferece aconselhamento financeiro, de investimento ou de apostas. Ofertas de terceiros são regidas pelas Seções 13 a 15."
+        }
+      ]
+    },
+    {
+      "type": "subheading",
+      "text": "Melhores momentos no YouTube"
+    },
+    {
+      "type": "paragraph",
+      "runs": [
+        {
+          "text": "O SirBro usa os Serviços da API do YouTube para disponibilizar os melhores momentos das partidas. Ao usar o SirBro, você concorda em se vincular aos "
+        },
+        {
+          "text": "Termos de Serviço do YouTube",
+          "href": "https://www.youtube.com/t/terms"
+        },
+        {
+          "text": "."
         }
       ]
     },

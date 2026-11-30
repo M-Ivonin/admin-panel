@@ -10,10 +10,12 @@ type TermsRun = {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  href?: string;
 };
 
 type TermsBlock =
   | { type: 'heading'; text: string }
+  | { type: 'subheading'; text: string }
   | { type: 'paragraph'; runs: TermsRun[] }
   | { type: 'list'; items: TermsRun[][] };
 
@@ -25,17 +27,17 @@ const publicationLocaleBySiteLocale: Record<Locale, PublicationLocale> = {
   pt: 'pt-BR',
 };
 
-const termsLastUpdatedByLocale: Record<Locale, string> = {
-  en: 'Version 2.0 · Effective 26 August 2026',
-  es: 'Versión 2.0 · Vigente desde el 26 de agosto de 2026',
-  pt: 'Versão 2.0 · Em vigor desde 26 de agosto de 2026',
-};
+const releaseLabelByLocale = {
+  en: { version: 'Version', effective: 'Effective', dateLocale: 'en-GB' },
+  es: { version: 'Versión', effective: 'Vigente desde el', dateLocale: 'es-419' },
+  pt: { version: 'Versão', effective: 'Em vigor desde', dateLocale: 'pt-BR' },
+} as const;
 
 type ApprovedTerms = {
   publication: {
-    identifier: 'sirbro-terms-runtime-v2.0';
-    version: '2.0';
-    effectiveDate: '2026-08-26';
+    identifier: string;
+    version: string;
+    effectiveDate: string;
   };
   locales: Record<PublicationLocale, TermsBlock[]>;
 };
@@ -43,7 +45,15 @@ type ApprovedTerms = {
 const termsRelease = approvedTerms as ApprovedTerms;
 
 export function getTermsLastUpdated(locale: Locale): string {
-  return termsLastUpdatedByLocale[locale];
+  const label = releaseLabelByLocale[locale];
+  const { version, effectiveDate } = termsRelease.publication;
+  const date = new Intl.DateTimeFormat(label.dateLocale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(effectiveDate));
+  return `${label.version} ${version} · ${label.effective} ${date}`;
 }
 
 function renderRuns(runs: TermsRun[], keyPrefix: string) {
@@ -56,6 +66,9 @@ function renderRuns(runs: TermsRun[], keyPrefix: string) {
     if (run.italic) {
       content = <em>{content}</em>;
     }
+    if (run.href) {
+      content = <a className="underline" href={run.href}>{content}</a>;
+    }
 
     return <Fragment key={`${keyPrefix}-${index}`}>{content}</Fragment>;
   });
@@ -65,10 +78,11 @@ export function TermsContent({ locale = 'en' }: TermsContentProps) {
   const blocks = termsRelease.locales[publicationLocaleBySiteLocale[locale]];
 
   return (
-    <div className="space-y-6 text-foreground [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:mt-8 [&_h2]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_p]:mb-4">
+    <div className="space-y-6 text-foreground [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:mt-8 [&_h2]:mb-4 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:mt-6 [&_h3]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_p]:mb-4">
       {blocks.map((block, index) => {
-        if (block.type === 'heading') {
-          return <h2 key={`heading-${index}`}>{block.text}</h2>;
+        if (block.type === 'heading' || block.type === 'subheading') {
+          const Heading = block.type === 'heading' ? 'h2' : 'h3';
+          return <Heading key={`heading-${index}`}>{block.text}</Heading>;
         }
 
         if (block.type === 'list') {
