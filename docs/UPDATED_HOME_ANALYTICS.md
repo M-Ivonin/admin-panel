@@ -105,3 +105,8 @@ whole cohort. Where tracked coverage is unavailable, use the historical week
 with its own follow-ups if its acquisition window is covered. Each week's first
 opens and returns use the same cohort denominator. Both charts and the CSV
 use those same displayed cohorts. The covered archive currently supports Weekly.
+
+Daily returns summarizes confirmed D1, D7, and D30 across the selected dates.
+Use By date to inspect confirmed first-open dates for each available metric.
+The latest seven dates are shown first. Calendar periods stay in the cohort
+table and its CSV.

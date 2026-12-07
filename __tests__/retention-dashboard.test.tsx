@@ -31,7 +31,7 @@ function cohort(number: number): RetentionCohort {
   };
 }
 
-function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Pick<RetentionReport, 'source' | 'firebaseHistory'>, includesHistoricalCohorts = false) {
+function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Partial<Pick<RetentionReport, 'source' | 'firebaseHistory' | 'breakdown'>>, includesHistoricalCohorts = false) {
   const report: RetentionReport = {
     filters: {
       from: cohorts[0].period.from,
@@ -129,7 +129,54 @@ it('shows historical and current counts in one weekly table without source label
   expect(screen.getByRole('heading', { name: 'Weekly return rate' })).toBeVisible();
   expect(screen.getByLabelText(/W1.+35 of 70 returned.+Partial period/)).toBeVisible();
   expect(screen.queryByRole('button', { name: /Data coverage/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Metric breakdown' })).toBeVisible();
+  expect(screen.getByText('Daily return data is not available yet.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Historical · Firebase' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Monthly' })).toBeVisible();
+});
+
+
+it('shows one short message when no exact-day cohort has a confirmed rate', () => {
+  renderReport([cohort(9)], 'weekly', { breakdown: [{
+    key: 'D1', retained: 0, denominator: 0, rate: null, status: 'Unavailable', latest: null,
+    cells: [{ ...cohort(9).cells[0], status: 'Unavailable', retained: null, denominator: null, rate: null }],
+  }] });
+
+  const section = within(screen.getByRole('region', { name: 'Daily returns' }));
+  expect(section.getByText('Daily return data is not available yet.')).toBeVisible();
+  expect(section.queryByRole('button', { name: 'By date' })).not.toBeInTheDocument();
+  expect(section.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('summarizes D1, D7 and D30, then shows only confirmed dates on demand', () => {
+  const dailyCell = (day: string, status: 'Observed' | 'Unavailable', returned: number, size: number) => ({
+    ...cohort(9).cells[1], firstOpenPeriod: { from: day, to: day },
+    status, retained: status === 'Observed' ? returned : null, denominator: status === 'Observed' ? size : null,
+    rate: status === 'Observed' ? 100 * returned / size : null,
+  });
+  const d1 = [dailyCell('2026-10-26', 'Unavailable', 0, 0), dailyCell('2026-10-27', 'Observed', 5, 50), dailyCell('2026-10-28', 'Observed', 20, 100)];
+  renderReport([cohort(9)], 'weekly', { breakdown: [
+    { key: 'D1', retained: 25, denominator: 150, rate: 25 / 150 * 100, status: 'Observed', latest: null, cells: d1 },
+    { key: 'D7', retained: 0, denominator: 50, rate: 0, status: 'Observed', latest: null, cells: [dailyCell('2026-10-23', 'Observed', 0, 50)] },
+    { key: 'D30', retained: 0, denominator: 0, rate: null, status: 'Pending', latest: null, cells: [] },
+    { key: 'M1', retained: 1, denominator: 1, rate: 100, status: 'Observed', latest: null, cells: [] },
+  ] });
+
+  const section = within(screen.getByRole('region', { name: 'Daily returns' }));
+  expect(section.getByText('Next day (D1)')).toBeVisible();
+  expect(section.getByText('16.7%')).toBeVisible();
+  expect(section.getByText('25 of 150 returned')).toBeVisible();
+  expect(section.getByText('Day 7 (D7)')).toBeVisible();
+  expect(section.getByText('0%')).toBeVisible();
+  expect(section.getByText('Day 30 (D30)')).toBeVisible();
+  expect(section.queryByText('100.0%')).not.toBeInTheDocument();
+  expect(section.queryByRole('table')).not.toBeInTheDocument();
+
+  fireEvent.click(section.getByRole('button', { name: 'By date' }));
+  const dates = within(section.getByRole('table', { name: 'Next day (D1) by date' }));
+  expect(dates.getAllByRole('row')).toHaveLength(3);
+  expect(dates.getByText('2026-10-28')).toBeVisible();
+  expect(dates.queryByText('2026-10-26')).not.toBeInTheDocument();
+  fireEvent.mouseDown(section.getByRole('combobox', { name: 'Metric' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Day 7 (D7)' }));
+  expect(within(section.getByRole('table', { name: 'Day 7 (D7) by date' })).getByText('2026-10-23')).toBeVisible();
 });
