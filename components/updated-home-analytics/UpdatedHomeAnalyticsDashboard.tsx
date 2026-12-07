@@ -122,6 +122,9 @@ export function UpdatedHomeAnalyticsDashboard() {
                 <UpdatedHomeAnalyticsSection
                   key={section.label}
                   label={section.label}
+                  retentionHref={section.label === 'Retention'
+                    ? `/dashboard/retention?from=${data.range.from.slice(0, 10)}&to=${data.range.to.slice(0, 10)}`
+                    : undefined}
                   dashboards={section.dashboardIds.map((id) =>
                     dashboardMap.get(id)
                   )}

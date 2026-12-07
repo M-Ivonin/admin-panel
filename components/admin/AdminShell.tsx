@@ -57,6 +57,7 @@ const groups = [
         href: '/dashboard/updated-home-analytics',
         icon: Gauge,
       },
+      { label: 'Retention', href: '/dashboard/retention', icon: Activity },
       {
         label: 'Prediction Evaluation',
         href: '/dashboard/prediction-evaluations',

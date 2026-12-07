@@ -1,0 +1,63 @@
+import { adminAuthFetch } from '@/modules/http/admin-auth-client';
+
+export interface RetentionFilters {
+  from: string;
+  to: string;
+  platform: 'all' | 'android' | 'ios';
+  country: string;
+  granularity: 'monthly' | 'weekly';
+}
+
+export type RetentionStatus = 'Observed' | 'Partial' | 'Unavailable' | 'Pending' | 'No cohort';
+export type Period = { from: string; to: string };
+
+export interface RetentionCell {
+  firstOpenPeriod: Period;
+  activityPeriod: Period;
+  offset: number;
+  retained: number | null;
+  denominator: number | null;
+  rate: number | null;
+  status: RetentionStatus;
+}
+
+export interface RetentionMetric {
+  key: string;
+  retained: number;
+  denominator: number;
+  rate: number | null;
+  latest: Period | null;
+  status: RetentionStatus;
+}
+
+export interface RetentionCohort {
+  period: Period;
+  cells: RetentionCell[];
+  d7: RetentionCell | null;
+  d30: RetentionCell | null;
+}
+
+interface Coverage {
+  earliest: string | null;
+  gaps: Period[];
+}
+
+export interface RetentionReport {
+  filters: RetentionFilters;
+  timezone: 'UTC';
+  snapshot: {
+    refreshedAt: string | null;
+    completeThrough: string | null;
+    coverage: { platform: 'android' | 'ios'; acquisition: Coverage; activity: Coverage }[];
+  };
+  cohorts: RetentionCohort[];
+  headlines: RetentionMetric[];
+  breakdown: (RetentionMetric & { cells: RetentionCell[] })[];
+}
+
+export async function getRetentionReport(filters: RetentionFilters, signal: AbortSignal): Promise<RetentionReport> {
+  const params = new URLSearchParams({ ...filters });
+  const result = await adminAuthFetch({ path: `/retention/admin/report?${params}`, signal });
+  if (!result.ok) throw new Error(result.status === 403 ? 'Admin access required.' : 'Could not load retention.');
+  return result.json();
+}
