@@ -15,6 +15,10 @@ Timeline pagination requests events for the displayed snapshot version and keeps
 the portrait visible while loading. If that version changes, Refresh view reads
 the new portrait and starts at the first event page.
 
+The Live Predictions block shows recorded activity by action and distinct
+verified matches for the selected period. The timeline uses the same event
+names as App Events. Firebase copies do not contribute to those views.
+
 Saved decisions reads the latest 20 evaluations for that account independently of
 portrait readiness, loading or read failure. Its own API determines empty,
 restricted and error states. The Personalization history report uses a compact
