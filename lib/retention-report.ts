@@ -1,4 +1,4 @@
-import { getRetentionReport, type Period, type RetentionCell, type RetentionCohort, type RetentionFilters, type RetentionReport } from '@/lib/api/retention';
+import { getRetentionReport, type Period, type RetentionCell, type RetentionFilters, type RetentionReport } from '@/lib/api/retention';
 
 const dayMs = 86_400_000;
 
@@ -32,9 +32,41 @@ export function retentionFiltersFromUrl(params: URLSearchParams, now: Date): Ret
   return retentionFilterError(filters, to) ? { ...filters, from, to } : filters;
 }
 
-function needsHistoricalCohort(cohort: RetentionCohort) {
-  const status = cohort.cells[0]?.status;
-  return status !== 'Observed' && status !== 'Partial' && status !== 'No cohort';
+function needsHistoricalData(cell?: RetentionCell) {
+  return cell?.status === 'Unavailable' || cell?.status === 'Pending';
+}
+
+function intersects(a: Period, b: Period) {
+  return a.from <= b.to && a.to >= b.from;
+}
+
+function needsHistoricalDailyData(cell: RetentionCell) {
+  return !cell.acquisitionCovered && needsHistoricalData(cell);
+}
+
+function mergeDailyMetrics(current: RetentionReport['breakdown'], historical: RetentionReport['breakdown']) {
+  const historyByKey = new Map(historical.map(metric => [metric.key, metric]));
+  return current.map(metric => {
+    const history = historyByKey.get(metric.key);
+    if (!history) return metric;
+    const historyByDay = new Map(history.cells.map(cell => [cell.firstOpenPeriod.from, cell]));
+    const cells = metric.cells.map(cell => {
+      if (!needsHistoricalDailyData(cell)) return cell;
+      const archived = historyByDay.get(cell.firstOpenPeriod.from);
+      return archived?.status === 'Observed' ? archived : cell;
+    });
+    if (cells.every((cell, i) => cell === metric.cells[i])) return metric;
+    let retained = 0;
+    let denominator = 0;
+    let latest = null;
+    for (const cell of cells) {
+      if (cell.status !== 'Observed') continue;
+      retained += cell.retained ?? 0;
+      denominator += cell.denominator ?? 0;
+      latest = cell.firstOpenPeriod;
+    }
+    return { ...metric, cells, retained, denominator, latest, rate: retained / denominator * 100, status: 'Observed' as const };
+  });
 }
 
 export async function loadCalendarRetention(filters: RetentionFilters, signal: AbortSignal): Promise<{
@@ -44,23 +76,33 @@ export async function loadCalendarRetention(filters: RetentionFilters, signal: A
 }> {
   const report = await getRetentionReport(filters, signal);
   const history = report.firebaseHistory;
-  if (filters.granularity !== 'weekly' || !history || !report.cohorts.some(row =>
-    row.period.from <= history.to && row.period.to >= history.from && needsHistoricalCohort(row))) {
-    return { report };
-  }
+  if (!history) return { report };
+  const fillWeekly = filters.granularity === 'weekly' && report.cohorts.some(row =>
+    intersects(row.period, history) && needsHistoricalData(row.cells[0]));
+  const fillDaily = history.daily && report.breakdown.some(metric => ['D1', 'D7', 'D30'].includes(metric.key) &&
+    metric.cells.some(cell => intersects(cell.firstOpenPeriod, history) && needsHistoricalDailyData(cell)));
+  if (!fillWeekly && !fillDaily) return { report };
 
   try {
     const archived = await getRetentionReport({ ...filters, source: 'firebase' }, signal);
     const archiveByWeek = new Map(archived.cohorts.map(row => [row.period.from, row]));
-    const cohorts = report.cohorts.map(row => {
-      if (!needsHistoricalCohort(row)) return row;
+    const cohorts = fillWeekly ? report.cohorts.map(row => {
+      if (!needsHistoricalData(row.cells[0])) return row;
       const fallback = archiveByWeek.get(row.period.from);
       const archivedStatus = fallback?.cells[0]?.status;
       // Keep the full acquisition population and its follow-ups together.
       return fallback && (archivedStatus === 'Observed' || archivedStatus === 'No cohort') ? fallback : row;
+    }) : report.cohorts;
+    const breakdown = fillDaily ? mergeDailyMetrics(report.breakdown, archived.breakdown) : report.breakdown;
+    const includesHistoricalCohorts = cohorts.some((row, index) => row !== report.cohorts[index]);
+    if (!includesHistoricalCohorts && breakdown.every((metric, index) => metric === report.breakdown[index])) return { report };
+    const headlines = report.headlines.map(metric => {
+      const exact = breakdown.find(item => item.key === metric.key);
+      if (!exact || exact.rate === null) return metric;
+      const { retained, denominator, rate, latest, status } = exact;
+      return { ...metric, retained, denominator, rate, latest, status };
     });
-    const includesHistoricalCohorts = cohorts.some((cohort, index) => cohort !== report.cohorts[index]);
-    return includesHistoricalCohorts ? { report: { ...report, cohorts }, includesHistoricalCohorts } : { report };
+    return { report: { ...report, cohorts, breakdown, headlines }, includesHistoricalCohorts };
   } catch (error) {
     if (signal.aborted) throw error;
     return { report, historyUnavailable: true };
