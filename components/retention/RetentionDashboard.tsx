@@ -159,7 +159,7 @@ export function RetentionDashboard() {
               <ToggleButton value="weekly">Weekly</ToggleButton>
             </ToggleButtonGroup>
             {!weekly && report.firebaseHistory && (
-              <Typography variant="body2" color="text.secondary">Historical cohorts are available in Weekly.</Typography>
+              <Typography variant="body2" color="text.secondary">Switch to Weekly to see historical cohorts in the calendar table.</Typography>
             )}
             <RetentionCharts cohorts={report.cohorts} weekly={weekly} />
             <RetentionCohortTable report={report} />

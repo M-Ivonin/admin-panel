@@ -112,3 +112,26 @@ it('avoids a history request if the tracked cohorts already cover the selected a
   await expect(loadCalendarRetention(weeklyFilters, signal)).resolves.toEqual({ report: primary });
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it('backfills confirmed exact-day cohorts in Monthly, preserves tracked zero and weights the chosen daily cohorts', async () => {
+  const make = (key: string, cells: RetentionCohort['cells']) => ({ key, cells, denominator: 0, retained: 0, rate: null, latest: null, status: 'Unavailable' as const });
+  const missing = calendarRow(archiveWeek, liveWeek, null, null).cells[1];
+  const tracked = { ...calendarRow(liveWeek, nextWeek, 20, 0).cells[1], acquisitionCovered: true as const };
+  const trackedWithMissingReturns = { ...calendarRow(liveWeek, nextWeek, null, null).cells[1], acquisitionCovered: true as const };
+  const archived = [calendarRow(archiveWeek, liveWeek, 10, 3).cells[1], calendarRow(liveWeek, nextWeek, 200, 40).cells[1]];
+  const primary = reportWith([], 'sirbro');
+  primary.firebaseHistory = { from: archiveWeek.from, to: liveWeek.to, daily: true };
+  primary.breakdown = [make('D1', [missing, tracked]), make('D7', [missing, trackedWithMissingReturns])];
+  const history = reportWith([], 'firebase');
+  history.breakdown = [make('D1', archived), make('D7', archived)];
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear().mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => history } as Response);
+  const { report, includesHistoricalCohorts } = await loadCalendarRetention({ ...weeklyFilters, granularity: 'monthly' }, signal);
+  expect(includesHistoricalCohorts).toBe(false);
+  expect(report.breakdown[0]).toMatchObject({ retained: 3, denominator: 30, rate: 10, status: 'Observed' });
+  expect(report.breakdown[0].cells[1].rate).toBe(0);
+  expect(report.breakdown[1]).toMatchObject({ retained: 3, denominator: 10, rate: 30 });
+  expect(report.breakdown[1].cells[1]).toEqual(trackedWithMissingReturns);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

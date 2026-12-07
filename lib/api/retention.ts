@@ -22,6 +22,7 @@ export interface RetentionCell {
   denominator: number | null;
   rate: number | null;
   status: RetentionStatus;
+  acquisitionCovered?: true;
 }
 
 export interface RetentionMetric {
@@ -47,7 +48,7 @@ interface Coverage {
 
 export interface RetentionReport {
   source?: RetentionSource;
-  firebaseHistory?: Period | null;
+  firebaseHistory?: (Period & { daily?: boolean }) | null;
   filters: RetentionFilters;
   timezone: 'UTC';
   snapshot: {
