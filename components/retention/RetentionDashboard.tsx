@@ -3,16 +3,16 @@
 import { useState, type FormEvent } from 'react';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, LinearProgress,
-  MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { DownloadOutlined, ExpandMore } from '@mui/icons-material';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import type { RetentionCell, RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
-import { cellDescription, numberText, periodText, rateText, retentionCsv, retentionFilterError } from '@/lib/retention-report';
+import type { RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
+import { numberText, periodText, rateText, retentionCsv, retentionFilterError } from '@/lib/retention-report';
 import { countryCodeOptions } from '@/modules/match-ranking/country-scopes';
 import { RetentionCharts } from './RetentionCharts';
 import { RetentionCohortTable } from './RetentionCohortTable';
+import { RetentionDailyReturns } from './RetentionDailyReturns';
 import { useRetentionReport } from './useRetentionReport';
 
 const titles: Record<string, string> = {
@@ -125,58 +125,6 @@ function Metric({ metric, compact = false }: { metric: RetentionMetric; compact?
   );
 }
 
-function BreakdownValue({ cell }: { cell: RetentionCell }) {
-  const actual = cell.status === 'Observed' || cell.status === 'Partial';
-  const detail = cellDescription(cell, 'Offset');
-  return (
-    <Tooltip title={detail} placement="top" arrow>
-      <Box component="span" tabIndex={0} aria-label={detail} sx={{ display: 'inline-block', whiteSpace: 'nowrap', py: .25 }}>
-        {actual && cell.rate !== null ? (
-          <>
-            <Typography component="span" variant="body2" fontWeight={700}>{rateText(cell.rate)}</Typography>
-            {' '}
-            <Typography component="span" variant="caption" color="text.secondary">{numberText(cell.retained ?? 0)}</Typography>
-          </>
-        ) : null}
-        {cell.status !== 'Observed' && (
-          <Typography component="span" display="block" variant="caption" color={cell.status === 'Partial' ? 'warning.main' : 'text.secondary'}>
-            {cell.status}
-          </Typography>
-        )}
-      </Box>
-    </Tooltip>
-  );
-}
-
-function MetricBreakdown({ breakdown }: { breakdown: RetentionReport['breakdown'] }) {
-  const [selected, select] = useState('D1');
-  const metric = breakdown.find(item => item.key === selected) ?? breakdown[0];
-  return (
-    <Accordion disableGutters variant="outlined">
-      <AccordionSummary expandIcon={<ExpandMore />}>Metric breakdown</AccordionSummary>
-      <AccordionDetails>
-        <TextField select label="Metric" size="small" value={metric?.key ?? ''} onChange={event => select(event.target.value)} sx={{ minWidth: 160, mb: 1.5 }}>
-          {breakdown.map(item => <MenuItem key={item.key} value={item.key}>
-            {item.key.startsWith('M') ? `Calendar ${item.key}` : item.key}
-          </MenuItem>)}
-        </TextField>
-        {metric && <TableContainer sx={{ maxHeight: 360 }}>
-          <Table size="small" stickyHeader>
-            <TableHead><TableRow><TableCell>First opens (UTC)</TableCell><TableCell>Activity (UTC)</TableCell><TableCell>Return rate</TableCell></TableRow></TableHead>
-            <TableBody>
-              {metric.cells.map(cell => <TableRow key={cell.firstOpenPeriod.from}>
-                <TableCell>{periodText(cell.firstOpenPeriod)}</TableCell>
-                <TableCell>{periodText(cell.activityPeriod)}</TableCell>
-                <TableCell><BreakdownValue cell={cell} /></TableCell>
-              </TableRow>)}
-            </TableBody>
-          </Table>
-        </TableContainer>}
-      </AccordionDetails>
-    </Accordion>
-  );
-}
-
 export function RetentionDashboard() {
   const { applied, apply, report, historyUnavailable, includesHistoricalCohorts, error, loading } = useRetentionReport();
   const weekly = report?.filters.granularity === 'weekly';
@@ -215,7 +163,7 @@ export function RetentionDashboard() {
             )}
             <RetentionCharts cohorts={report.cohorts} weekly={weekly} />
             <RetentionCohortTable report={report} />
-            <MetricBreakdown breakdown={report.breakdown} />
+            <RetentionDailyReturns breakdown={report.breakdown} />
           </>
         )}
       </Stack>

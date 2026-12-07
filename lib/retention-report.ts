@@ -71,7 +71,7 @@ export const periodText = ({ from, to }: Period) => from === to ? from : `${from
 export const rateText = (rate: number) => `${rate === 0 ? '0' : rate.toFixed(1)}%`;
 export const numberText = (value: number) => value.toLocaleString('en-US');
 
-export function cellDescription(cell: RetentionCell, unit: 'M' | 'W' | 'Offset') {
+export function cellDescription(cell: RetentionCell, unit: 'M' | 'W') {
   const count = cell.denominator === null ? '' : cell.offset === 0
     ? ` · ${numberText(cell.denominator)} new`
     : ` · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator)} returned`;
