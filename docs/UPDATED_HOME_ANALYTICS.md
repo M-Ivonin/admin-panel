@@ -97,14 +97,14 @@ count and rate. Export CSV includes all calendar cells for the applied
 filters and selected grouping.
 The data coverage section shows the latest fully covered day and known gaps
 in the selected acquisition and follow-up periods for the tracked report.
-Weekly omits that summary when the table includes historical cohorts.
+The panel omits that summary when the table includes historical cohorts.
 
-Weekly opens by default and combines the tracked and historical calendar in one
-view. For any week with confirmed or partial tracked acquisitions, use that
-whole cohort. Where tracked coverage is unavailable, use the historical week
-with its own follow-ups if its acquisition window is covered. Each week's first
-opens and returns use the same cohort denominator. Both charts and the CSV
-use those same displayed cohorts. Historical calendar rows are available in Weekly.
+Weekly opens by default. Monthly and Weekly combine the tracked and historical
+calendar in one view. Keep each tracked cohort with confirmed or partial
+acquisition coverage. Where tracked acquisition coverage is unavailable, use
+the historical cohort with its own follow-ups. Monthly marks incomplete
+calendar periods and exact-day chart points as Partial. Counts and rates use
+the covered dates. Both charts and the CSV use the same displayed cohorts.
 
 Daily returns summarizes confirmed D1, D7, and D30 across the selected dates.
 The archive fills missing acquisitions and returns for each covered date

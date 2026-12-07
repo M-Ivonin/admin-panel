@@ -108,7 +108,7 @@ it('renders a confirmed zero, a partial count and missing coverage as different 
   expect(table.getByLabelText(/M1.+0 of 4,364 returned/)).toHaveTextContent('0%');
   expect(table.getByLabelText(/M2.+Partial.+2,182 of 4,364 returned/)).toHaveTextContent('2,182 *');
   expect(table.getByLabelText(/M3.+Unavailable/)).toHaveTextContent('Unavailable');
-  expect(screen.getByText('* Partial period')).toBeVisible();
+  expect(screen.getByText('* Partial period · Counts and rates use the dates with data.')).toBeVisible();
 
   const secondRow = table.getByRole('rowheader', { name: 'Feb 2026' }).closest('tr');
   expect(within(secondRow!).getAllByRole('cell')[0]).toBeEmptyDOMElement();

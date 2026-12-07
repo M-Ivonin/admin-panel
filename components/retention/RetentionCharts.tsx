@@ -20,8 +20,9 @@ function connectedPath(points: (RetentionCell | null)[], x: (index: number) => n
 
 export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[]; weekly: boolean }) {
   const seriesLabels = weekly ? ['W1', 'W2'] : ['D7', 'D30'];
-  const hasPartialReturns = weekly && cohorts.some(cohort =>
-    cohort.cells.slice(1, 3).some(cell => cell.status === 'Partial' && cell.rate !== null));
+  const hasPartialReturns = cohorts.some(cohort =>
+    (weekly ? cohort.cells.slice(1, 3) : [cohort.d7, cohort.d30])
+      .some(cell => cell?.status === 'Partial' && cell.rate !== null));
   const diagonals = cohorts.map(cohort => cohort.cells[0]);
   const maximum = Math.max(1, ...diagonals.map(cell => cell?.denominator ?? 0));
   const countStep = Math.max(1, Math.ceil(maximum / 4));
