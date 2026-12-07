@@ -97,3 +97,8 @@ count and rate. Export CSV includes all calendar cells for the applied
 filters and selected grouping.
 The data coverage section shows the latest fully covered day and known gaps
 in the selected acquisition and follow-up periods.
+
+When a Firebase archive is available, switch to **Historical · Firebase** to
+see first opens and weekly session returns by installation. Select **SirBro
+activity** to compare the same dates using the foreground report. The CSV
+`source` column identifies the selected source for every calendar cell.

@@ -31,7 +31,7 @@ function cohort(number: number): RetentionCohort {
   };
 }
 
-function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly') {
+function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Pick<RetentionReport, 'source' | 'firebaseHistory'>) {
   const report: RetentionReport = {
     filters: {
       from: cohorts[0].period.from,
@@ -45,6 +45,7 @@ function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'week
     headlines: [],
     cohorts,
     breakdown: [],
+    ...extra,
   };
   const apply = jest.fn();
   mockedReport.mockReturnValue({ applied: report.filters, apply, report, error: undefined, loading: false });
@@ -111,4 +112,34 @@ it('renders a confirmed zero, a partial count and missing coverage as different 
 
   const secondRow = table.getByRole('rowheader', { name: 'Feb 2026' }).closest('tr');
   expect(within(secondRow!).getAllByRole('cell')[0]).toBeEmptyDOMElement();
+});
+
+
+it('opens Firebase history with the archive range and labels its weekly sessions separately', () => {
+  const firebaseHistory = { from: '2026-10-26', to: '2026-11-29' };
+  const apply = renderReport([cohort(0)], 'monthly', { firebaseHistory });
+  fireEvent.click(screen.getByRole('button', { name: 'Historical · Firebase' }));
+  expect(apply).toHaveBeenCalledWith(expect.objectContaining({ ...firebaseHistory, source: 'firebase', granularity: 'weekly' }));
+});
+
+it('shows the historical source and W1/W2 chart in Firebase mode', () => {
+  renderReport([cohort(0)], 'weekly', { source: 'firebase' });
+  expect(screen.getByRole('heading', { name: 'Cohort retention · Firebase' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Weekly session return rate' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Monthly' })).not.toBeInTheDocument();
+});
+
+
+it('keeps the selected acquisition dates when they overlap the Firebase archive', () => {
+  const originalSearch = window.location.search;
+  window.location.search = '?from=2026-10-01&to=2026-10-31';
+  try {
+    const apply = renderReport([cohort(9)], 'monthly', { firebaseHistory: { from: '2026-10-26', to: '2026-11-29' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Historical · Firebase' }));
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({
+      from: '2026-10-01', to: '2026-10-31', source: 'firebase', granularity: 'weekly',
+    }));
+  } finally {
+    window.location.search = originalSearch;
+  }
 });

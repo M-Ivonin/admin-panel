@@ -20,14 +20,16 @@ export function retentionFiltersFromUrl(params: URLSearchParams, now: Date): Ret
     return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
       && new Date(value).toISOString().slice(0, 10) === value ? value : null;
   };
+  const source = params.get('source') === 'firebase' ? 'firebase' : undefined;
   const platform = params.get('platform');
   const country = params.get('country') ?? 'all';
   const filters: RetentionFilters = {
+    ...(source && { source }),
     from: date('from') ?? from,
     to: date('to') ?? to,
     platform: platform === 'ios' || platform === 'android' ? platform : 'all',
     country: /^(all|Unknown|[A-Z]{2})$/.test(country) ? country : 'all',
-    granularity: params.get('granularity') === 'weekly' ? 'weekly' : 'monthly',
+    granularity: source === 'firebase' || params.get('granularity') === 'weekly' ? 'weekly' : 'monthly',
   };
   return retentionFilterError(filters, to) ? { ...filters, from, to } : filters;
 }
@@ -43,14 +45,14 @@ export function cellDescription(cell: RetentionCell, unit: 'M' | 'W' | 'Offset')
   return `${unit}${cell.offset} · First opens ${periodText(cell.firstOpenPeriod)} · Activity ${periodText(cell.activityPeriod)} · ${cell.status}${count}`;
 }
 
-export function retentionCsv({ filters, cohorts }: RetentionReport): string {
+export function retentionCsv({ filters, cohorts, source = 'sirbro' }: RetentionReport): string {
   const rows = cohorts.flatMap(({ cells }) => cells.map(cell => [
     filters.granularity, cell.firstOpenPeriod.from, cell.firstOpenPeriod.to,
     cell.activityPeriod.from, cell.activityPeriod.to, cell.offset,
-    cell.retained, cell.denominator, cell.rate?.toFixed(6), cell.status,
+    cell.retained, cell.denominator, cell.rate?.toFixed(6), cell.status, source,
   ].map(value => value ?? '').join(',')));
   return [
-    'granularity,first_open_from,first_open_to,activity_from,activity_to,period_offset,retained_count,denominator,rate_percent,status',
+    'granularity,first_open_from,first_open_to,activity_from,activity_to,period_offset,retained_count,denominator,rate_percent,status,source',
     ...rows,
   ].join('\r\n') + '\r\n';
 }

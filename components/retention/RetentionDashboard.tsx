@@ -8,7 +8,7 @@ import {
 } from '@mui/material';
 import { DownloadOutlined, ExpandMore } from '@mui/icons-material';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import type { RetentionCell, RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
+import type { RetentionCell, RetentionFilters, RetentionMetric, RetentionReport, RetentionSource } from '@/lib/api/retention';
 import { cellDescription, numberText, periodText, rateText, retentionCsv, retentionFilterError } from '@/lib/retention-report';
 import { countryCodeOptions } from '@/modules/match-ranking/country-scopes';
 import { RetentionCharts } from './RetentionCharts';
@@ -24,7 +24,7 @@ function exportReport(report: RetentionReport) {
   const url = URL.createObjectURL(new Blob([retentionCsv(report)], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `sirbro-retention-${report.filters.granularity}-${report.filters.from}-${report.filters.to}.csv`;
+  link.download = `sirbro-retention-${report.source === 'firebase' ? 'firebase-' : ''}${report.filters.granularity}-${report.filters.from}-${report.filters.to}.csv`;
   try {
     link.click();
   } finally {
@@ -179,35 +179,60 @@ function MetricBreakdown({ breakdown }: { breakdown: RetentionReport['breakdown'
 
 export function RetentionDashboard() {
   const { applied, apply, report, error, loading } = useRetentionReport();
+  const historical = (report ? report.source : applied?.source) === 'firebase';
+  function selectSource(source: RetentionSource) {
+    if (!applied) return;
+    const archive = report?.firebaseHistory;
+    const params = new URLSearchParams(window.location.search);
+    const useArchive = source === 'firebase' && archive &&
+      ((!params.has('from') && !params.has('to')) || applied.to < archive.from || applied.from > archive.to);
+    const range = useArchive ? archive : {};
+    apply({ ...applied, ...range, source,
+      granularity: source === 'firebase' ? 'weekly' : applied.granularity });
+  }
   return (
     <Box sx={{ minWidth: 0 }}>
       <AdminPageHeader title="App retention" subtitle="SirBro · UTC" showBack={false} maxWidth={1440}
         actions={<Button variant="contained" size="small" startIcon={<DownloadOutlined />}
           disabled={!report} onClick={() => report && exportReport(report)}>Export CSV</Button>} />
       <Stack component="main" gap={2} sx={{ maxWidth: 1440, mx: 'auto', p: { xs: 2, md: 3 }, minWidth: 0 }}>
-        {applied && <Filters key={`${applied.from}/${applied.to}/${applied.platform}/${applied.country}`} applied={applied} apply={apply} />}
+        {(report?.firebaseHistory || historical) && (
+          <ToggleButtonGroup exclusive size="small" value={historical ? 'firebase' : 'sirbro'}
+            aria-label="Retention source" onChange={(_, source: RetentionSource | null) => source && selectSource(source)}
+            sx={{ alignSelf: 'flex-start' }}>
+            <ToggleButton value="sirbro">SirBro activity</ToggleButton>
+            <ToggleButton value="firebase">Historical · Firebase</ToggleButton>
+          </ToggleButtonGroup>
+        )}
+        {applied && <Filters key={`${applied.source ?? 'sirbro'}/${applied.from}/${applied.to}/${applied.platform}/${applied.country}`} applied={applied} apply={apply} />}
         {loading && <LinearProgress aria-label="Loading retention" />}
         {error && <Alert severity="error">{error}</Alert>}
         {report && (
           <>
-            <Coverage snapshot={report.snapshot} />
+            {historical ? (
+              <Typography variant="body2" color="text.secondary">
+                Firebase history · First opens and return sessions on the same installation. Return rates use complete UTC weeks.
+              </Typography>
+            ) : <Coverage snapshot={report.snapshot} />}
             {!report.snapshot.refreshedAt && <Alert severity="info">No retention snapshot is available yet.</Alert>}
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 1.5 }}>
-              {report.headlines.slice(0, 3).map(metric => <Paper variant="outlined" key={metric.key}><Metric metric={metric} /></Paper>)}
-            </Box>
-            <Paper variant="outlined" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', sm: 'repeat(4,minmax(0,1fr))' } }}>
-              {report.headlines.slice(3).map(metric => <Metric key={metric.key} metric={metric} compact />)}
-            </Paper>
-            <ToggleButtonGroup exclusive value={report.filters.granularity} size="small" aria-label="Cohort grouping"
-              onChange={(_, granularity: RetentionFilters['granularity'] | null) => {
-                if (granularity && applied) apply({ ...applied, granularity });
-              }} sx={{ alignSelf: 'flex-start' }}>
-              <ToggleButton value="monthly">Monthly</ToggleButton>
-              <ToggleButton value="weekly">Weekly</ToggleButton>
-            </ToggleButtonGroup>
-            <RetentionCharts cohorts={report.cohorts} weekly={report.filters.granularity === 'weekly'} />
-            <RetentionCohortTable report={report} />
-            <MetricBreakdown breakdown={report.breakdown} />
+            {!historical && <>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 1.5 }}>
+                {report.headlines.slice(0, 3).map(metric => <Paper variant="outlined" key={metric.key}><Metric metric={metric} /></Paper>)}
+              </Box>
+              <Paper variant="outlined" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', sm: 'repeat(4,minmax(0,1fr))' } }}>
+                {report.headlines.slice(3).map(metric => <Metric key={metric.key} metric={metric} compact />)}
+              </Paper>
+              <ToggleButtonGroup exclusive value={report.filters.granularity} size="small" aria-label="Cohort grouping"
+                onChange={(_, granularity: RetentionFilters['granularity'] | null) => {
+                  if (granularity && applied) apply({ ...applied, granularity });
+                }} sx={{ alignSelf: 'flex-start' }}>
+                <ToggleButton value="monthly">Monthly</ToggleButton>
+                <ToggleButton value="weekly">Weekly</ToggleButton>
+              </ToggleButtonGroup>
+            </>}
+            <RetentionCharts cohorts={report.cohorts} weekly={report.filters.granularity === 'weekly'} historical={historical} />
+            <RetentionCohortTable key={report.source ?? 'sirbro'} report={report} />
+            {!historical && <MetricBreakdown breakdown={report.breakdown} />}
           </>
         )}
       </Stack>

@@ -18,7 +18,8 @@ function connectedPath(points: (RetentionCell | null)[], x: (index: number) => n
   }).join(' ');
 }
 
-export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[]; weekly: boolean }) {
+export function RetentionCharts({ cohorts, weekly, historical = false }: { cohorts: RetentionCohort[]; weekly: boolean; historical?: boolean }) {
+  const seriesLabels = historical ? ['W1', 'W2'] : ['D7', 'D30'];
   const diagonals = cohorts.map(cohort => cohort.cells[0]);
   const maximum = Math.max(1, ...diagonals.map(cell => cell?.denominator ?? 0));
   const countStep = Math.max(1, Math.ceil(maximum / 4));
@@ -30,7 +31,9 @@ export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2,minmax(0,1fr))' }, gap: 2 }}>
       {[false, true].map(rates => {
-        const title = rates ? 'Exact-day return rate' : 'New users';
+        const title = rates
+          ? (historical ? 'Weekly session return rate' : 'Exact-day return rate')
+          : (historical ? 'First opens by installation' : 'New users');
         const ticks = rates ? percentTicks : countTicks;
         const max = ticks[ticks.length - 1];
         return (
@@ -39,8 +42,8 @@ export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[
               <Typography component="h2" variant="subtitle1" fontWeight={700}>{title}</Typography>
               {rates ? (
                 <Stack direction="row" gap={1.5}>
-                  <Typography variant="caption" sx={{ color: d7Color }}>● D7</Typography>
-                  <Typography variant="caption" sx={{ color: d30Color }}>● D30</Typography>
+                  <Typography variant="caption" sx={{ color: d7Color }}>● {seriesLabels[0]}</Typography>
+                  <Typography variant="caption" sx={{ color: d30Color }}>● {seriesLabels[1]}</Typography>
                 </Stack>
               ) : diagonals.some(cell => cell?.status === 'Partial') ? (
                 <Typography variant="caption" color="warning.main">Partial period</Typography>
@@ -72,14 +75,14 @@ export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[
                   ) : null;
                 })}
                 {rates ? (['d7', 'd30'] as const).map((key, series) => {
-                  const points = cohorts.map(cohort => cohort[key]);
+                  const points = cohorts.map(cohort => historical ? cohort.cells[series + 1] : cohort[key]);
                   const color = series === 0 ? d7Color : d30Color;
                   return (
                     <g key={key}>
                       <path d={connectedPath(points, x, value => y(value, max))} fill="none" stroke={color} strokeWidth={2} strokeDasharray={series ? '4 3' : undefined} />
                       {points.map((cell, index) => {
                         if (!cell || cell.rate === null) return null;
-                        const detail = `${key.toUpperCase()} · ${periodText(cell.firstOpenPeriod)} · ${rateText(cell.rate)} · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator ?? 0)} returned`;
+                        const detail = `${seriesLabels[series]} · ${periodText(cell.firstOpenPeriod)} · ${rateText(cell.rate)} · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator ?? 0)} returned`;
                         return (
                           <Tooltip key={index} title={detail} arrow>
                             <circle tabIndex={0} aria-label={detail} cx={x(index)} cy={y(cell.rate, max)}
