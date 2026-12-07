@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   Accordion,
   AccordionDetails,
@@ -40,11 +41,13 @@ const mono = '"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace';
 
 type UpdatedHomeAnalyticsSectionProps = {
   label: string;
+  retentionHref?: string;
   dashboards: Array<UpdatedHomeDashboardBlock | undefined>;
 };
 
 export function UpdatedHomeAnalyticsSection({
   label,
+  retentionHref,
   dashboards,
 }: UpdatedHomeAnalyticsSectionProps) {
   const availableDashboards = dashboards.filter(
@@ -69,10 +72,11 @@ export function UpdatedHomeAnalyticsSection({
         p: { xs: '14px', sm: '20px' },
       }}
     >
-      <Stack sx={{ mb: '14px' }}>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: '14px' }}>
         <Typography sx={{ color: '#F5F5F5', fontSize: 18, fontWeight: 700 }}>
           {label}
         </Typography>
+        {retentionHref && <Button component={Link} href={retentionHref} size="small">App retention</Button>}
       </Stack>
 
       {availableDashboards.length === 0 ? (

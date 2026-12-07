@@ -82,3 +82,13 @@ Opening sources, viewed content and daily activity are collapsed by default.
 Viewed content shows five ranked entries per group plus any unknown bucket.
 Additional returned entries can be revealed within the group. The full report
 response remains available in the JSON export.
+
+
+## App retention
+
+The Retention section links to Analytics → Retention and passes the selected
+UTC dates as first-open dates. The app-wide report uses first-open platform
+and country, with returns from either platform. Switch between calendar months
+and Monday–Sunday weeks. Export CSV downloads the displayed calendar cells.
+The data coverage section shows the latest fully covered day and known gaps
+in the selected acquisition and follow-up periods.
