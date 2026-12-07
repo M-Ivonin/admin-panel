@@ -175,7 +175,7 @@ export function RetentionCohortTable({ report }: { report: RetentionReport }) {
       </TableContainer>
       {hasPartial && (
         <Typography component="p" variant="caption" color="text.secondary" sx={{ px: 1.5, py: 0.5, m: 0 }}>
-          * Partial period
+          * Partial period · Counts and rates use the dates with data.
         </Typography>
       )}
     </Paper>
