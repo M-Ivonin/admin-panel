@@ -113,6 +113,34 @@ it('avoids a history request if the tracked cohorts already cover the selected a
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
+it('fills Monthly with a whole historical cohort and keeps its chart points and CSV counts', async () => {
+  const filters = { ...weeklyFilters, granularity: 'monthly' as const };
+  const primary = reportWith([calendarRow(archiveWeek, liveWeek, null, null)], 'sirbro');
+  primary.filters = filters;
+  primary.firebaseHistory = { from: archiveWeek.from, to: liveWeek.to, monthly: true };
+  const archiveRow = calendarRow(archiveWeek, liveWeek, 157, 9);
+  archiveRow.cells[0].status = 'Partial';
+  archiveRow.cells[1].status = 'Partial';
+  archiveRow.d7 = { ...archiveRow.cells[1], offset: 7 };
+  const tracked = calendarRow(liveWeek, nextWeek, 73, null);
+  primary.cohorts.push(tracked);
+  const historical = reportWith([archiveRow, calendarRow(liveWeek, nextWeek, 201, 20)], 'firebase');
+  historical.filters = filters;
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear().mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => historical } as Response);
+
+  try {
+    const { report, includesHistoricalCohorts } = await loadCalendarRetention(filters, signal);
+    expect(includesHistoricalCohorts).toBe(true);
+    expect(report.cohorts).toEqual([archiveRow, tracked]);
+    expect(retentionCsv(report)).toContain('9,157,5.732484,Partial');
+    expect(fetch.mock.calls.at(-1)?.[0].path).toContain('granularity=monthly');
+  } finally {
+    fetch.mockReset();
+  }
+});
+
 it('backfills confirmed exact-day cohorts in Monthly, preserves tracked zero and weights the chosen daily cohorts', async () => {
   const make = (key: string, cells: RetentionCohort['cells']) => ({ key, cells, denominator: 0, retained: 0, rate: null, latest: null, status: 'Unavailable' as const });
   const missing = calendarRow(archiveWeek, liveWeek, null, null).cells[1];

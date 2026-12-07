@@ -77,21 +77,22 @@ export async function loadCalendarRetention(filters: RetentionFilters, signal: A
   const report = await getRetentionReport(filters, signal);
   const history = report.firebaseHistory;
   if (!history) return { report };
-  const fillWeekly = filters.granularity === 'weekly' && report.cohorts.some(row =>
+  const fillCalendar = (filters.granularity === 'weekly' || history.monthly) && report.cohorts.some(row =>
     intersects(row.period, history) && needsHistoricalData(row.cells[0]));
   const fillDaily = history.daily && report.breakdown.some(metric => ['D1', 'D7', 'D30'].includes(metric.key) &&
     metric.cells.some(cell => intersects(cell.firstOpenPeriod, history) && needsHistoricalDailyData(cell)));
-  if (!fillWeekly && !fillDaily) return { report };
+  if (!fillCalendar && !fillDaily) return { report };
 
   try {
     const archived = await getRetentionReport({ ...filters, source: 'firebase' }, signal);
-    const archiveByWeek = new Map(archived.cohorts.map(row => [row.period.from, row]));
-    const cohorts = fillWeekly ? report.cohorts.map(row => {
+    const archiveByPeriod = new Map(archived.cohorts.map(row => [row.period.from, row]));
+    const cohorts = fillCalendar && archived.filters.granularity === filters.granularity ? report.cohorts.map(row => {
       if (!needsHistoricalData(row.cells[0])) return row;
-      const fallback = archiveByWeek.get(row.period.from);
+      const fallback = archiveByPeriod.get(row.period.from);
       const archivedStatus = fallback?.cells[0]?.status;
       // Keep the full acquisition population and its follow-ups together.
-      return fallback && (archivedStatus === 'Observed' || archivedStatus === 'No cohort') ? fallback : row;
+      return fallback && (archivedStatus === 'Observed' || archivedStatus === 'No cohort' ||
+        (filters.granularity === 'monthly' && archivedStatus === 'Partial')) ? fallback : row;
     }) : report.cohorts;
     const breakdown = fillDaily ? mergeDailyMetrics(report.breakdown, archived.breakdown) : report.breakdown;
     const includesHistoricalCohorts = cohorts.some((row, index) => row !== report.cohorts[index]);
