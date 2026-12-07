@@ -8,7 +8,7 @@ import {
 import { DownloadOutlined, ExpandMore } from '@mui/icons-material';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import type { RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
-import { numberText, periodText, rateText, retentionCsv, retentionFilterError } from '@/lib/retention-report';
+import { numberText, periodText, rateText, retentionCalendarTime, retentionCsv, retentionFilterError, RETENTION_TIME_ZONE } from '@/lib/retention-report';
 import { countryCodeOptions } from '@/modules/match-ranking/country-scopes';
 import { RetentionCharts } from './RetentionCharts';
 import { RetentionCohortTable } from './RetentionCohortTable';
@@ -32,10 +32,10 @@ function exportReport(report: RetentionReport) {
   }
 }
 
-function Filters({ applied, apply }: { applied: RetentionFilters; apply: (value: RetentionFilters) => void }) {
+function Filters({ applied, apply, timezone }: { applied: RetentionFilters; apply: (value: RetentionFilters) => void; timezone: RetentionReport['timezone'] }) {
   const [draft, setDraft] = useState(applied);
   const [error, setError] = useState<string | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = retentionCalendarTime(new Date(), timezone).slice(0, 10);
   function submit(event: FormEvent) {
     event.preventDefault();
     const failure = retentionFilterError(draft, today);
@@ -44,7 +44,7 @@ function Filters({ applied, apply }: { applied: RetentionFilters; apply: (value:
   }
   return (
     <Paper variant="outlined" component="form" onSubmit={submit} sx={{ p: 2 }}>
-      <Typography component="h2" variant="subtitle1" fontWeight={700} mb={1.5}>First open dates (UTC)</Typography>
+      <Typography component="h2" variant="subtitle1" fontWeight={700} mb={1.5}>First open dates ({timezone})</Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', md: 'repeat(4,minmax(0,1fr)) auto' }, gap: 1.5 }}>
         {(['from', 'to'] as const).map(field => (
           <TextField key={field} label={field === 'from' ? 'From' : 'To'} type="date" size="small"
@@ -74,14 +74,17 @@ function Filters({ applied, apply }: { applied: RetentionFilters; apply: (value:
   );
 }
 
-function Coverage({ snapshot }: { snapshot: RetentionReport['snapshot'] }) {
+function Coverage({ snapshot, timezone }: { snapshot: RetentionReport['snapshot']; timezone: RetentionReport['timezone'] }) {
+  const updated = snapshot.refreshedAt
+    ? `${retentionCalendarTime(new Date(snapshot.refreshedAt), timezone).slice(0, 16).replace('T', ' ')} ${timezone}`
+    : '—';
   return (
     <Accordion disableGutters variant="outlined" sx={{ '&:before': { display: 'none' } }}>
       <AccordionSummary expandIcon={<ExpandMore />}>
         <Stack direction="row" useFlexGap flexWrap="wrap" columnGap={2} rowGap={.25}>
           <Typography variant="body2" fontWeight={700}>Data coverage</Typography>
           <Typography variant="body2" color="text.secondary">
-            Updated {snapshot.refreshedAt ? `${snapshot.refreshedAt.slice(0, 16).replace('T', ' ')} UTC` : '—'}
+            Updated {updated}
           </Typography>
           <Typography variant="body2" color="text.secondary">Latest complete day {snapshot.completeThrough ?? '—'}</Typography>
         </Stack>
@@ -127,21 +130,22 @@ function Metric({ metric, compact = false }: { metric: RetentionMetric; compact?
 
 export function RetentionDashboard() {
   const { applied, apply, report, historyUnavailable, includesHistoricalCohorts, error, loading } = useRetentionReport();
+  const timezone = report?.timezone ?? RETENTION_TIME_ZONE;
   const weekly = report?.filters.granularity === 'weekly';
   const showMetrics = !includesHistoricalCohorts || report?.headlines.some(metric => metric.rate !== null);
   return (
     <Box sx={{ minWidth: 0 }}>
-      <AdminPageHeader title="App retention" subtitle="SirBro · UTC" showBack={false} maxWidth={1440}
+      <AdminPageHeader title="App retention" subtitle={`SirBro · ${timezone}`} showBack={false} maxWidth={1440}
         actions={<Button variant="contained" size="small" startIcon={<DownloadOutlined />}
           disabled={!report} onClick={() => report && exportReport(report)}>Export CSV</Button>} />
       <Stack component="main" gap={2} sx={{ maxWidth: 1440, mx: 'auto', p: { xs: 2, md: 3 }, minWidth: 0 }}>
-        {applied && <Filters key={`${applied.from}/${applied.to}/${applied.platform}/${applied.country}`} applied={applied} apply={apply} />}
+        {applied && <Filters key={`${applied.from}/${applied.to}/${applied.platform}/${applied.country}`} applied={applied} apply={apply} timezone={timezone} />}
         {loading && <LinearProgress aria-label="Loading retention" />}
         {error && <Alert severity="error">{error}</Alert>}
         {historyUnavailable && <Alert severity="warning">Historical cohorts could not be loaded.</Alert>}
         {report && (
           <>
-            {!includesHistoricalCohorts && <Coverage snapshot={report.snapshot} />}
+            {!includesHistoricalCohorts && <Coverage snapshot={report.snapshot} timezone={timezone} />}
             {!report.snapshot.refreshedAt && !includesHistoricalCohorts && <Alert severity="info">No retention snapshot is available yet.</Alert>}
             {showMetrics && <>
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 1.5 }}>
@@ -160,7 +164,7 @@ export function RetentionDashboard() {
             </ToggleButtonGroup>
             <RetentionCharts cohorts={report.cohorts} weekly={weekly} />
             <RetentionCohortTable report={report} />
-            <RetentionDailyReturns breakdown={report.breakdown} />
+            <RetentionDailyReturns breakdown={report.breakdown} timezone={timezone} />
           </>
         )}
       </Stack>

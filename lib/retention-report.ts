@@ -1,6 +1,12 @@
 import { getRetentionReport, type Period, type RetentionCell, type RetentionFilters, type RetentionReport } from '@/lib/api/retention';
 
 const dayMs = 86_400_000;
+export const RETENTION_TIME_ZONE = 'UTC+03:00';
+
+export function retentionCalendarTime(now: Date, timezone: RetentionReport['timezone'] = RETENTION_TIME_ZONE): string {
+  const offset = timezone === RETENTION_TIME_ZONE ? 3 * 60 * 60 * 1000 : 0;
+  return new Date(now.getTime() + offset).toISOString();
+}
 
 export function retentionFilterError(filters: RetentionFilters, today: string): string | null {
   if (!filters.from || !filters.to || filters.from > filters.to || filters.to > today) {
@@ -13,8 +19,9 @@ export function retentionFilterError(filters: RetentionFilters, today: string): 
 }
 
 export function retentionFiltersFromUrl(params: URLSearchParams, now: Date): RetentionFilters {
-  const to = now.toISOString().slice(0, 10);
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)).toISOString().slice(0, 10);
+  const to = retentionCalendarTime(now).slice(0, 10);
+  const day = new Date(to);
+  const from = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() - 11, 1)).toISOString().slice(0, 10);
   const date = (key: string) => {
     const value = params.get(key);
     return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
@@ -110,7 +117,7 @@ export async function loadCalendarRetention(filters: RetentionFilters, signal: A
       const { retained, denominator, rate, latest, status } = calculated;
       return { ...metric, retained, denominator, rate, latest, status };
     });
-    return { report: { ...report, cohorts, breakdown, headlines }, includesHistoricalCohorts };
+    return { report: { ...report, timezone: archived.timezone, cohorts, breakdown, headlines }, includesHistoricalCohorts };
   } catch (error) {
     if (signal.aborted) throw error;
     return { report, historyUnavailable: true };

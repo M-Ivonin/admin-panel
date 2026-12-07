@@ -2,7 +2,7 @@ import { getRetentionReport, type RetentionCell, type RetentionCohort, type Rete
 import { adminAuthFetch } from '@/modules/http/admin-auth-client';
 
 jest.mock('@/modules/http/admin-auth-client');
-import { loadCalendarRetention, retentionCsv, retentionFiltersFromUrl } from './retention-report';
+import { loadCalendarRetention, retentionCalendarTime, retentionCsv, retentionFiltersFromUrl } from './retention-report';
 
 afterEach(() => jest.mocked(adminAuthFetch).mockReset());
 
@@ -29,11 +29,17 @@ it('exposes the same diagonal, observed zero and unknown data in the CSV', () =>
   ]);
 });
 
-it('uses UTC month defaults while retaining applied URL filters and grouping', () => {
-  const now = new Date('2026-12-07T00:00:00Z');
+it('uses the Firebase calendar at midnight while retaining applied URL filters and grouping', () => {
+  const now = new Date('2026-11-30T21:00:00Z');
   expect(retentionFiltersFromUrl(new URLSearchParams('platform=ios&country=Unknown&granularity=weekly'), now)).toEqual({
-    from: '2026-01-01', to: '2026-12-07', platform: 'ios', country: 'Unknown', granularity: 'weekly',
+    from: '2026-01-01', to: '2026-12-01', platform: 'ios', country: 'Unknown', granularity: 'weekly',
   });
+});
+
+it('formats a snapshot instant in its report calendar across midnight', () => {
+  const refresh = new Date('2026-12-06T21:30:00Z');
+  expect(retentionCalendarTime(refresh, 'UTC+03:00').slice(0, 16)).toBe('2026-12-07T00:30');
+  expect(retentionCalendarTime(refresh, 'UTC').slice(0, 16)).toBe('2026-12-06T21:30');
 });
 
 it('opens the combined weekly view from a historical link and keeps an explicit Monthly view', () => {
