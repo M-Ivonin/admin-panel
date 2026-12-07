@@ -88,7 +88,27 @@ response remains available in the JSON export.
 
 The Retention section links to Analytics → Retention and passes the selected
 UTC dates as first-open dates. The app-wide report uses first-open platform
-and country, with returns from either platform. Switch between calendar months
-and Monday–Sunday weeks. Export CSV downloads the displayed calendar cells.
+and country. Tracked returns can come from either platform. Switch between calendar months
+and Monday–Sunday weeks. The cohort table shows up to 12 rows and 12
+calendar columns at once. Use the cohort arrows to see earlier first opens,
+and the activity arrows to see later returns for those same cohorts. Bold
+diagonal counts are new users. The cells after the diagonal show the return
+count and rate. Export CSV includes all calendar cells for the applied
+filters and selected grouping.
 The data coverage section shows the latest fully covered day and known gaps
-in the selected acquisition and follow-up periods.
+in the selected acquisition and follow-up periods for the tracked report.
+Weekly omits that summary when the table includes historical cohorts.
+
+Weekly opens by default and combines the tracked and historical calendar in one
+view. For any week with confirmed or partial tracked acquisitions, use that
+whole cohort. Where tracked coverage is unavailable, use the historical week
+with its own follow-ups if its acquisition window is covered. Each week's first
+opens and returns use the same cohort denominator. Both charts and the CSV
+use those same displayed cohorts. Historical calendar rows are available in Weekly.
+
+Daily returns summarizes confirmed D1, D7, and D30 across the selected dates.
+The archive fills missing acquisitions and returns for each covered date
+together. Current tracked cohorts with coverage take precedence.
+Use By date to inspect confirmed first-open dates for each available metric.
+The latest seven dates are shown first. Calendar periods stay in the cohort
+table and its CSV.

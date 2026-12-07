@@ -3,15 +3,16 @@
 import { useState, type FormEvent } from 'react';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, LinearProgress,
-  MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { DownloadOutlined, ExpandMore } from '@mui/icons-material';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import type { RetentionCell, RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
-import { cellDescription, numberText, periodText, rateText, retentionCsv, retentionFilterError } from '@/lib/retention-report';
+import type { RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
+import { numberText, periodText, rateText, retentionCsv, retentionFilterError } from '@/lib/retention-report';
 import { countryCodeOptions } from '@/modules/match-ranking/country-scopes';
 import { RetentionCharts } from './RetentionCharts';
+import { RetentionCohortTable } from './RetentionCohortTable';
+import { RetentionDailyReturns } from './RetentionDailyReturns';
 import { useRetentionReport } from './useRetentionReport';
 
 const titles: Record<string, string> = {
@@ -124,115 +125,10 @@ function Metric({ metric, compact = false }: { metric: RetentionMetric; compact?
   );
 }
 
-function CellValue({ cell, unit }: { cell: RetentionCell; unit: 'M' | 'W' | 'Offset' }) {
-  const actual = cell.status === 'Observed' || cell.status === 'Partial';
-  const detail = cellDescription(cell, unit);
-  return (
-    <Tooltip title={detail} placement="top" arrow>
-      <Box component="span" tabIndex={0} aria-label={detail} sx={{ display: 'inline-block', whiteSpace: 'nowrap', py: .25 }}>
-        {actual && unit !== 'Offset' && cell.offset === 0 ? (
-          <Typography component="span" variant="body2" fontWeight={700}>{numberText(cell.denominator ?? 0)} new</Typography>
-        ) : actual && cell.rate !== null ? (
-          <>
-            <Typography component="span" variant="body2" fontWeight={700}>{rateText(cell.rate)}</Typography>
-            {' '}
-            <Typography component="span" variant="caption" color="text.secondary">{numberText(cell.retained ?? 0)}</Typography>
-          </>
-        ) : null}
-        {cell.status !== 'Observed' && (
-          <Typography component="span" display="block" variant="caption" color={cell.status === 'Partial' ? 'warning.main' : 'text.secondary'}>
-            {cell.status}
-          </Typography>
-        )}
-      </Box>
-    </Tooltip>
-  );
-}
-
-function CohortTable({ report }: { report: RetentionReport }) {
-  const unit = report.filters.granularity === 'weekly' ? 'W' : 'M';
-  const monthLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const periods = [...new Set(report.cohorts.flatMap(row => row.cells.map(cell => cell.activityPeriod.from)))].sort();
-  const fullStart = (cell: RetentionCell, row: RetentionReport['cohorts'][number]) =>
-    cell.offset === 0 ? row.period.from : cell.activityPeriod.from;
-  const columns = [...new Set(report.cohorts.map(row => row.period.from).concat(
-    periods.filter(day => day > (report.cohorts[report.cohorts.length - 1]?.period.from ?? '')),
-  ))].sort();
-  const sticky = { position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1 } as const;
-  return (
-    <Paper variant="outlined" sx={{ minWidth: 0 }}>
-      <Typography component="h2" variant="subtitle1" fontWeight={700} sx={{ p: 2 }}>Cohort retention</Typography>
-      <TableContainer tabIndex={0} aria-label="Scrollable cohort table">
-        <Table size="small" sx={{ tableLayout: 'fixed', minWidth: 152 + columns.length * 92 }}>
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ ...sticky, width: 152 }}>First open cohort</TableCell>
-              {columns.map(day => <TableCell key={day} align="center">{unit === 'M' ? monthLabel(day) : day}</TableCell>)}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {report.cohorts.map(row => {
-              const byPeriod = new Map(row.cells.map(cell => [fullStart(cell, row), cell]));
-              return (
-                <TableRow key={row.period.from}>
-                  <TableCell component="th" scope="row" sx={sticky}>
-                    <Tooltip title={periodText(row.cells[0].firstOpenPeriod)} placement="right" arrow>
-                      <Box component="span" tabIndex={0}>{unit === 'M' ? monthLabel(row.period.from) : row.period.from}</Box>
-                    </Tooltip>
-                  </TableCell>
-                  {columns.map(day => {
-                    const cell = byPeriod.get(day);
-                    return (
-                      <TableCell key={day} align="center" sx={
-                        cell?.status === 'Observed' && cell.offset !== 0
-                          ? { bgcolor: `rgba(153,121,255,${.08 + (cell.rate ?? 0) / 400})` }
-                          : cell?.offset === 0 ? { bgcolor: 'action.selected' } : undefined
-                      }>
-                        {cell ? <CellValue cell={cell} unit={unit} /> : null}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Paper>
-  );
-}
-
-function MetricBreakdown({ breakdown }: { breakdown: RetentionReport['breakdown'] }) {
-  const [selected, select] = useState('D1');
-  const metric = breakdown.find(item => item.key === selected) ?? breakdown[0];
-  return (
-    <Accordion disableGutters variant="outlined">
-      <AccordionSummary expandIcon={<ExpandMore />}>Metric breakdown</AccordionSummary>
-      <AccordionDetails>
-        <TextField select label="Metric" size="small" value={metric?.key ?? ''} onChange={event => select(event.target.value)} sx={{ minWidth: 160, mb: 1.5 }}>
-          {breakdown.map(item => <MenuItem key={item.key} value={item.key}>
-            {item.key.startsWith('M') ? `Calendar ${item.key}` : item.key}
-          </MenuItem>)}
-        </TextField>
-        {metric && <TableContainer sx={{ maxHeight: 360 }}>
-          <Table size="small" stickyHeader>
-            <TableHead><TableRow><TableCell>First opens (UTC)</TableCell><TableCell>Activity (UTC)</TableCell><TableCell>Return rate</TableCell></TableRow></TableHead>
-            <TableBody>
-              {metric.cells.map(cell => <TableRow key={cell.firstOpenPeriod.from}>
-                <TableCell>{periodText(cell.firstOpenPeriod)}</TableCell>
-                <TableCell>{periodText(cell.activityPeriod)}</TableCell>
-                <TableCell><CellValue cell={cell} unit="Offset" /></TableCell>
-              </TableRow>)}
-            </TableBody>
-          </Table>
-        </TableContainer>}
-      </AccordionDetails>
-    </Accordion>
-  );
-}
-
 export function RetentionDashboard() {
-  const { applied, apply, report, error, loading } = useRetentionReport();
+  const { applied, apply, report, historyUnavailable, includesHistoricalCohorts, error, loading } = useRetentionReport();
+  const weekly = report?.filters.granularity === 'weekly';
+  const showMetrics = !includesHistoricalCohorts || report?.headlines.some(metric => metric.rate !== null);
   return (
     <Box sx={{ minWidth: 0 }}>
       <AdminPageHeader title="App retention" subtitle="SirBro · UTC" showBack={false} maxWidth={1440}
@@ -242,16 +138,19 @@ export function RetentionDashboard() {
         {applied && <Filters key={`${applied.from}/${applied.to}/${applied.platform}/${applied.country}`} applied={applied} apply={apply} />}
         {loading && <LinearProgress aria-label="Loading retention" />}
         {error && <Alert severity="error">{error}</Alert>}
+        {historyUnavailable && <Alert severity="warning">Historical cohorts could not be loaded.</Alert>}
         {report && (
           <>
-            <Coverage snapshot={report.snapshot} />
-            {!report.snapshot.refreshedAt && <Alert severity="info">No retention snapshot is available yet.</Alert>}
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 1.5 }}>
-              {report.headlines.slice(0, 3).map(metric => <Paper variant="outlined" key={metric.key}><Metric metric={metric} /></Paper>)}
-            </Box>
-            <Paper variant="outlined" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', sm: 'repeat(4,minmax(0,1fr))' } }}>
-              {report.headlines.slice(3).map(metric => <Metric key={metric.key} metric={metric} compact />)}
-            </Paper>
+            {!includesHistoricalCohorts && <Coverage snapshot={report.snapshot} />}
+            {!report.snapshot.refreshedAt && !includesHistoricalCohorts && <Alert severity="info">No retention snapshot is available yet.</Alert>}
+            {showMetrics && <>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 1.5 }}>
+                {report.headlines.slice(0, 3).map(metric => <Paper variant="outlined" key={metric.key}><Metric metric={metric} /></Paper>)}
+              </Box>
+              <Paper variant="outlined" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', sm: 'repeat(4,minmax(0,1fr))' } }}>
+                {report.headlines.slice(3).map(metric => <Metric key={metric.key} metric={metric} compact />)}
+              </Paper>
+            </>}
             <ToggleButtonGroup exclusive value={report.filters.granularity} size="small" aria-label="Cohort grouping"
               onChange={(_, granularity: RetentionFilters['granularity'] | null) => {
                 if (granularity && applied) apply({ ...applied, granularity });
@@ -259,9 +158,12 @@ export function RetentionDashboard() {
               <ToggleButton value="monthly">Monthly</ToggleButton>
               <ToggleButton value="weekly">Weekly</ToggleButton>
             </ToggleButtonGroup>
-            <RetentionCharts cohorts={report.cohorts} weekly={report.filters.granularity === 'weekly'} />
-            <CohortTable report={report} />
-            <MetricBreakdown breakdown={report.breakdown} />
+            {!weekly && report.firebaseHistory && (
+              <Typography variant="body2" color="text.secondary">Switch to Weekly to see historical cohorts in the calendar table.</Typography>
+            )}
+            <RetentionCharts cohorts={report.cohorts} weekly={weekly} />
+            <RetentionCohortTable report={report} />
+            <RetentionDailyReturns breakdown={report.breakdown} />
           </>
         )}
       </Stack>

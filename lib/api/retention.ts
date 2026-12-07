@@ -1,6 +1,9 @@
 import { adminAuthFetch } from '@/modules/http/admin-auth-client';
 
+export type RetentionSource = 'sirbro' | 'firebase';
+
 export interface RetentionFilters {
+  source?: RetentionSource;
   from: string;
   to: string;
   platform: 'all' | 'android' | 'ios';
@@ -19,6 +22,7 @@ export interface RetentionCell {
   denominator: number | null;
   rate: number | null;
   status: RetentionStatus;
+  acquisitionCovered?: true;
 }
 
 export interface RetentionMetric {
@@ -43,6 +47,8 @@ interface Coverage {
 }
 
 export interface RetentionReport {
+  source?: RetentionSource;
+  firebaseHistory?: (Period & { daily?: boolean }) | null;
   filters: RetentionFilters;
   timezone: 'UTC';
   snapshot: {
@@ -56,8 +62,12 @@ export interface RetentionReport {
 }
 
 export async function getRetentionReport(filters: RetentionFilters, signal: AbortSignal): Promise<RetentionReport> {
-  const params = new URLSearchParams({ ...filters });
+  const { source, ...requiredFilters } = filters;
+  const params = new URLSearchParams(requiredFilters);
+  if (source) params.set('source', source);
   const result = await adminAuthFetch({ path: `/retention/admin/report?${params}`, signal });
   if (!result.ok) throw new Error(result.status === 403 ? 'Admin access required.' : 'Could not load retention.');
-  return result.json();
+  const report: RetentionReport = await result.json();
+  if (source === 'firebase' && report.source !== 'firebase') throw new Error('Firebase history is unavailable.');
+  return report;
 }

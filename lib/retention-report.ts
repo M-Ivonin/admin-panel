@@ -1,4 +1,4 @@
-import type { Period, RetentionCell, RetentionFilters, RetentionReport } from '@/lib/api/retention';
+import { getRetentionReport, type Period, type RetentionCell, type RetentionFilters, type RetentionReport } from '@/lib/api/retention';
 
 const dayMs = 86_400_000;
 
@@ -27,16 +27,93 @@ export function retentionFiltersFromUrl(params: URLSearchParams, now: Date): Ret
     to: date('to') ?? to,
     platform: platform === 'ios' || platform === 'android' ? platform : 'all',
     country: /^(all|Unknown|[A-Z]{2})$/.test(country) ? country : 'all',
-    granularity: params.get('granularity') === 'weekly' ? 'weekly' : 'monthly',
+    granularity: params.get('granularity') === 'monthly' && params.get('source') !== 'firebase' ? 'monthly' : 'weekly',
   };
   return retentionFilterError(filters, to) ? { ...filters, from, to } : filters;
+}
+
+function needsHistoricalData(cell?: RetentionCell) {
+  return cell?.status === 'Unavailable' || cell?.status === 'Pending';
+}
+
+function intersects(a: Period, b: Period) {
+  return a.from <= b.to && a.to >= b.from;
+}
+
+function needsHistoricalDailyData(cell: RetentionCell) {
+  return !cell.acquisitionCovered && needsHistoricalData(cell);
+}
+
+function mergeDailyMetrics(current: RetentionReport['breakdown'], historical: RetentionReport['breakdown']) {
+  const historyByKey = new Map(historical.map(metric => [metric.key, metric]));
+  return current.map(metric => {
+    const history = historyByKey.get(metric.key);
+    if (!history) return metric;
+    const historyByDay = new Map(history.cells.map(cell => [cell.firstOpenPeriod.from, cell]));
+    const cells = metric.cells.map(cell => {
+      if (!needsHistoricalDailyData(cell)) return cell;
+      const archived = historyByDay.get(cell.firstOpenPeriod.from);
+      return archived?.status === 'Observed' ? archived : cell;
+    });
+    if (cells.every((cell, i) => cell === metric.cells[i])) return metric;
+    let retained = 0;
+    let denominator = 0;
+    let latest = null;
+    for (const cell of cells) {
+      if (cell.status !== 'Observed') continue;
+      retained += cell.retained ?? 0;
+      denominator += cell.denominator ?? 0;
+      latest = cell.firstOpenPeriod;
+    }
+    return { ...metric, cells, retained, denominator, latest, rate: retained / denominator * 100, status: 'Observed' as const };
+  });
+}
+
+export async function loadCalendarRetention(filters: RetentionFilters, signal: AbortSignal): Promise<{
+  report: RetentionReport;
+  historyUnavailable?: boolean;
+  includesHistoricalCohorts?: boolean;
+}> {
+  const report = await getRetentionReport(filters, signal);
+  const history = report.firebaseHistory;
+  if (!history) return { report };
+  const fillWeekly = filters.granularity === 'weekly' && report.cohorts.some(row =>
+    intersects(row.period, history) && needsHistoricalData(row.cells[0]));
+  const fillDaily = history.daily && report.breakdown.some(metric => ['D1', 'D7', 'D30'].includes(metric.key) &&
+    metric.cells.some(cell => intersects(cell.firstOpenPeriod, history) && needsHistoricalDailyData(cell)));
+  if (!fillWeekly && !fillDaily) return { report };
+
+  try {
+    const archived = await getRetentionReport({ ...filters, source: 'firebase' }, signal);
+    const archiveByWeek = new Map(archived.cohorts.map(row => [row.period.from, row]));
+    const cohorts = fillWeekly ? report.cohorts.map(row => {
+      if (!needsHistoricalData(row.cells[0])) return row;
+      const fallback = archiveByWeek.get(row.period.from);
+      const archivedStatus = fallback?.cells[0]?.status;
+      // Keep the full acquisition population and its follow-ups together.
+      return fallback && (archivedStatus === 'Observed' || archivedStatus === 'No cohort') ? fallback : row;
+    }) : report.cohorts;
+    const breakdown = fillDaily ? mergeDailyMetrics(report.breakdown, archived.breakdown) : report.breakdown;
+    const includesHistoricalCohorts = cohorts.some((row, index) => row !== report.cohorts[index]);
+    if (!includesHistoricalCohorts && breakdown.every((metric, index) => metric === report.breakdown[index])) return { report };
+    const headlines = report.headlines.map(metric => {
+      const exact = breakdown.find(item => item.key === metric.key);
+      if (!exact || exact.rate === null) return metric;
+      const { retained, denominator, rate, latest, status } = exact;
+      return { ...metric, retained, denominator, rate, latest, status };
+    });
+    return { report: { ...report, cohorts, breakdown, headlines }, includesHistoricalCohorts };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return { report, historyUnavailable: true };
+  }
 }
 
 export const periodText = ({ from, to }: Period) => from === to ? from : `${from} to ${to}`;
 export const rateText = (rate: number) => `${rate === 0 ? '0' : rate.toFixed(1)}%`;
 export const numberText = (value: number) => value.toLocaleString('en-US');
 
-export function cellDescription(cell: RetentionCell, unit: 'M' | 'W' | 'Offset') {
+export function cellDescription(cell: RetentionCell, unit: 'M' | 'W') {
   const count = cell.denominator === null ? '' : cell.offset === 0
     ? ` · ${numberText(cell.denominator)} new`
     : ` · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator)} returned`;

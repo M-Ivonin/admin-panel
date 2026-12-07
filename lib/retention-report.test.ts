@@ -1,5 +1,8 @@
-import type { RetentionReport } from './api/retention';
-import { retentionCsv, retentionFiltersFromUrl } from './retention-report';
+import { getRetentionReport, type RetentionCohort, type RetentionReport } from './api/retention';
+import { adminAuthFetch } from '@/modules/http/admin-auth-client';
+
+jest.mock('@/modules/http/admin-auth-client');
+import { loadCalendarRetention, retentionCsv, retentionFiltersFromUrl } from './retention-report';
 
 const emptyPeriod = { from: '2026-10-01', to: '2026-10-31' };
 const activity = { from: '2026-11-01', to: '2026-11-30' };
@@ -29,4 +32,106 @@ it('uses UTC month defaults while retaining applied URL filters and grouping', (
   expect(retentionFiltersFromUrl(new URLSearchParams('platform=ios&country=Unknown&granularity=weekly'), now)).toEqual({
     from: '2026-01-01', to: '2026-12-07', platform: 'ios', country: 'Unknown', granularity: 'weekly',
   });
+});
+
+it('opens the combined weekly view from a historical link and keeps an explicit Monthly view', () => {
+  const now = new Date('2026-12-07T00:00Z');
+  expect(retentionFiltersFromUrl(new URLSearchParams('source=firebase&granularity=monthly'), now))
+    .toMatchObject({ granularity: 'weekly' });
+  expect(retentionFiltersFromUrl(new URLSearchParams('source=firebase'), now)).not.toHaveProperty('source');
+  expect(retentionFiltersFromUrl(new URLSearchParams('granularity=monthly'), now)).toMatchObject({ granularity: 'monthly' });
+});
+
+it('omits an unset source and never labels an older server’s SirBro report as Firebase', async () => {
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ cohorts: [] }) } as Response);
+  const filters = retentionFiltersFromUrl(new URLSearchParams(), new Date('2026-12-07T00:00Z'));
+  const signal = new AbortController().signal;
+  await expect(getRetentionReport({ ...filters, source: undefined }, signal)).resolves.toEqual({ cohorts: [] });
+  expect(fetch.mock.calls.at(-1)?.[0].path).not.toContain('source=');
+  await expect(getRetentionReport({ ...filters, source: 'firebase' }, signal)).rejects.toThrow('Firebase history is unavailable.');
+});
+
+const archiveWeek = { from: '2026-10-26', to: '2026-11-01' };
+const liveWeek = { from: '2026-11-02', to: '2026-11-08' };
+const nextWeek = { from: '2026-11-09', to: '2026-11-15' };
+const weeklyFilters = { from: archiveWeek.from, to: liveWeek.to, platform: 'ios', country: 'UA', granularity: 'weekly' } as const;
+const signal = new AbortController().signal;
+
+function calendarRow(period: typeof archiveWeek, next: typeof archiveWeek, size: number | null, returns: number | null): RetentionCohort {
+  return { period, d7: null, d30: null, cells: [
+    { firstOpenPeriod: period, activityPeriod: period, offset: 0,
+      denominator: size, retained: size, rate: null, status: size === null ? 'Unavailable' : 'Observed' },
+    { firstOpenPeriod: period, activityPeriod: next, offset: 1, denominator: returns === null ? null : size,
+      retained: returns, rate: size && returns !== null ? returns / size * 100 : null,
+      status: returns === null ? 'Unavailable' : 'Observed' },
+  ] };
+}
+
+function reportWith(cohorts: RetentionCohort[], source: 'sirbro' | 'firebase'): RetentionReport {
+  return { filters: weeklyFilters, timezone: 'UTC', source, firebaseHistory: { from: archiveWeek.from, to: liveWeek.to },
+    snapshot: { refreshedAt: null, completeThrough: null, coverage: [] }, cohorts, headlines: [], breakdown: [] };
+}
+
+it('fills an unavailable week with a whole historical cohort and prefers a tracked cohort on overlapping dates', async () => {
+  const tracked = calendarRow(liveWeek, nextWeek, 73, null);
+  const primary = reportWith([calendarRow(archiveWeek, liveWeek, null, null), tracked], 'sirbro');
+  const old = calendarRow(archiveWeek, liveWeek, 157, 7);
+  const historical = reportWith([old, calendarRow(liveWeek, nextWeek, 201, 21)], 'firebase');
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear().mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => historical } as Response);
+  const { report, includesHistoricalCohorts } = await loadCalendarRetention(weeklyFilters, signal);
+  expect(includesHistoricalCohorts).toBe(true);
+  expect(report.cohorts).toEqual([old, tracked]);
+  expect(report.cohorts[1].cells[1].rate).toBeNull();
+  const queries = fetch.mock.calls.map(([request]) => new URL(request.path, 'https://example.test').searchParams);
+  expect(queries.map(params => [params.get('from'), params.get('platform'), params.get('country'), params.get('source')]))
+    .toEqual([[archiveWeek.from, 'ios', 'UA', null], [archiveWeek.from, 'ios', 'UA', 'firebase']]);
+  const csv = retentionCsv(report);
+  expect(csv).toContain('7,157,4.458599,Observed');
+  expect(csv).not.toMatch(/firebase|sirbro|source/i);
+});
+
+it('preserves the main report if history fails and skips the history request for Monthly', async () => {
+  const primary = reportWith([calendarRow(archiveWeek, liveWeek, null, null)], 'sirbro');
+  const response = { ok: true, json: async () => primary } as Response;
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear().mockResolvedValueOnce(response).mockResolvedValueOnce({ ok: false, status: 503 } as Response);
+  await expect(loadCalendarRetention(weeklyFilters, signal)).resolves.toEqual({ report: primary, historyUnavailable: true });
+  fetch.mockClear().mockResolvedValueOnce(response);
+  await expect(loadCalendarRetention({ ...weeklyFilters, granularity: 'monthly' }, signal)).resolves.toEqual({ report: primary });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+
+it('avoids a history request if the tracked cohorts already cover the selected archive dates', async () => {
+  const primary = reportWith([calendarRow(archiveWeek, liveWeek, 157, 0)], 'sirbro');
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear().mockResolvedValueOnce({ ok: true, json: async () => primary } as Response);
+  await expect(loadCalendarRetention(weeklyFilters, signal)).resolves.toEqual({ report: primary });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('backfills confirmed exact-day cohorts in Monthly, preserves tracked zero and weights the chosen daily cohorts', async () => {
+  const make = (key: string, cells: RetentionCohort['cells']) => ({ key, cells, denominator: 0, retained: 0, rate: null, latest: null, status: 'Unavailable' as const });
+  const missing = calendarRow(archiveWeek, liveWeek, null, null).cells[1];
+  const tracked = { ...calendarRow(liveWeek, nextWeek, 20, 0).cells[1], acquisitionCovered: true as const };
+  const trackedWithMissingReturns = { ...calendarRow(liveWeek, nextWeek, null, null).cells[1], acquisitionCovered: true as const };
+  const archived = [calendarRow(archiveWeek, liveWeek, 10, 3).cells[1], calendarRow(liveWeek, nextWeek, 200, 40).cells[1]];
+  const primary = reportWith([], 'sirbro');
+  primary.firebaseHistory = { from: archiveWeek.from, to: liveWeek.to, daily: true };
+  primary.breakdown = [make('D1', [missing, tracked]), make('D7', [missing, trackedWithMissingReturns])];
+  const history = reportWith([], 'firebase');
+  history.breakdown = [make('D1', archived), make('D7', archived)];
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear().mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => history } as Response);
+  const { report, includesHistoricalCohorts } = await loadCalendarRetention({ ...weeklyFilters, granularity: 'monthly' }, signal);
+  expect(includesHistoricalCohorts).toBe(false);
+  expect(report.breakdown[0]).toMatchObject({ retained: 3, denominator: 30, rate: 10, status: 'Observed' });
+  expect(report.breakdown[0].cells[1].rate).toBe(0);
+  expect(report.breakdown[1]).toMatchObject({ retained: 3, denominator: 10, rate: 30 });
+  expect(report.breakdown[1].cells[1]).toEqual(trackedWithMissingReturns);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
