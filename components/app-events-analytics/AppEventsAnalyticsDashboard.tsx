@@ -165,7 +165,7 @@ export function AppEventsAnalyticsDashboard() {
   const [platform, setPlatform] = useState('');
   const [appVersion, setAppVersion] = useState('');
   const [locale, setLocale] = useState('');
-  const [sourceType, setSourceType] = useState('');
+  const [sourceType, setSourceType] = useState('user');
   const [category, setCategory] = useState('');
   const [eventKey, setEventKey] = useState('');
   const [data, setData] = useState<AppEventsAnalyticsResponse | null>(null);
