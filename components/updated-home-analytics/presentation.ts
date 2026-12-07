@@ -22,6 +22,7 @@ export const UPDATED_HOME_SECTIONS: readonly UpdatedHomeSectionDefinition[] = [
   { label: 'Purchases', dashboardIds: [11] },
   { label: 'Retention', dashboardIds: [12] },
   { label: 'AI Chat', dashboardIds: [13] },
+  { label: 'Live Predictions', dashboardIds: [14] },
 ];
 
 const DISPLAY_LABELS: Readonly<Record<string, string>> = {
@@ -51,6 +52,23 @@ const DISPLAY_LABELS: Readonly<Record<string, string>> = {
   purchase_succeeded: 'Verified purchase',
   locked_screen_viewed: 'Locked screen viewed',
   unlock_cta_clicked: 'Unlock CTA clicked',
+  live_predictions_panel_impression: 'Home block seen',
+  live_predictions_feed_opened: 'Live Predictions feed opened',
+  live_predictions_detail_opened: 'Prediction details opened',
+  live_predictions_unlock_clicked: 'Unlock tapped',
+  live_predictions_history_opened: 'Match history opened',
+  live_predictions_odds_outcome_selected: 'Chart outcome selected',
+  live_prediction_detail_opens_per_panel_viewer: 'Detail opens per Home viewer',
+  live_prediction_unlocks_per_locked_viewer:
+    'Verified purchases per locked viewer',
+  live_prediction_activity_count: 'Activity events',
+  live_prediction_activity_accounts: 'Accounts by activity',
+  live_prediction_daily_activity: 'Daily active accounts',
+  live_prediction_detail_entry: 'Detail opens by source and access',
+  live_prediction_content_views: 'Most opened matches, leagues and markets',
+  live_prediction_home_to_feed_rate: 'Home block to feed',
+  live_prediction_home_to_detail_rate: 'Home block to details',
+  live_prediction_unlock_funnel: 'Live Predictions unlock',
 };
 
 const METRIC_EXPLANATIONS: Readonly<Record<string, string>> = {
@@ -116,6 +134,14 @@ const METRIC_EXPLANATIONS: Readonly<Record<string, string>> = {
     'Typical time between starting a purchase and successful verification.',
   d1_d7_d30_retention:
     'Share of users who repeated the same core action after 1, 7, or 30 days.',
+  live_prediction_detail_opens_per_panel_viewer:
+    'Detail opens after any earlier Home block view by the same account in this period. One account can open multiple details.',
+  live_prediction_home_to_feed_rate:
+    'Share of Home block viewers who reached the feed from the same Home view.',
+  live_prediction_home_to_detail_rate:
+    'Share of Home block viewers who opened a detail from the same Home view or its linked feed visit.',
+  live_prediction_content_views:
+    'Up to 20 recorded values per group, plus unknown entries. Older events can lack match, league and market context.',
 };
 
 export type AnalyticsPresentationRole =
@@ -190,6 +216,8 @@ export const FUNNEL_STAGE_ROLES: Readonly<
   purchase_succeeded: 'verified',
   locked_screen_viewed: 'informational',
   unlock_cta_clicked: 'interaction',
+  live_predictions_detail_opened: 'informational',
+  live_predictions_unlock_clicked: 'interaction',
 };
 
 export const METRIC_ROLES: Readonly<Record<string, AnalyticsPresentationRole>> =

@@ -28,6 +28,7 @@ import {
   metricValues,
 } from './presentation';
 import { UpdatedHomeFunnel } from './UpdatedHomeFunnel';
+import { LivePredictionsDashboard } from './LivePredictionsDashboard';
 import {
   projectGroupedMetric,
   RETENTION_RETURN_DAYS,
@@ -61,7 +62,7 @@ export function UpdatedHomeAnalyticsSection({
       data-testid="updated-home-dashboard-section"
       sx={{
         minWidth: 0,
-        scrollMarginTop: 24,
+        scrollMarginTop: sectionId === 14 ? { xs: 72, md: 24 } : 24,
         border: '1px solid #343434',
         borderRadius: '12px',
         bgcolor: '#222222',
@@ -183,6 +184,8 @@ function DashboardProjection({
       ) : null}
       {!hasMetricValues ? (
         <Alert severity="info">No eligible observations in this range.</Alert>
+      ) : dashboard.id === 14 ? (
+        <LivePredictionsDashboard dashboard={dashboard} />
       ) : (
         <Stack gap={2}>
           {standaloneFunnels.map((metric) => (

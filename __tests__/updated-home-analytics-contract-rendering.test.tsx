@@ -122,6 +122,7 @@ describe('Updated Home dashboard backend projection rendering', () => {
       'Purchases',
       'Retention',
       'AI Chat',
+      'Live Predictions',
     ]);
     expect(screen.queryByText(/revenue/i)).not.toBeInTheDocument();
   });

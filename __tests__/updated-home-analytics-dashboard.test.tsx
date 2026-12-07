@@ -37,6 +37,7 @@ const dashboardNames = [
   'Purchase failures and verification',
   'Retention by core action',
   'AI Chat unlock conversion',
+  'Live Predictions activity',
 ];
 
 const metricKeys = [
@@ -53,6 +54,7 @@ const metricKeys = [
   'verified_started_rate',
   'd1_d7_d30_retention',
   'ai_chat_unlock_funnel',
+  'live_prediction_detail_opens_per_panel_viewer',
 ];
 
 const stages: Readonly<Record<number, readonly string[]>> = {
@@ -181,7 +183,13 @@ describe('UpdatedHomeAnalyticsDashboard', () => {
       'Purchases',
       'Retention',
       'AI Chat',
+      'Live Predictions',
     ]);
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Live Predictions' })
+      ).getByText('Live Predictions activity')
+    ).toBeInTheDocument();
     const passes = screen.getByRole('region', { name: 'Passes' });
     expect(
       within(passes).getByText('Pass usage and expiration')
@@ -248,7 +256,7 @@ describe('UpdatedHomeAnalyticsDashboard', () => {
     expect(
       within(navigation).queryByRole('link', { name: 'Overview' })
     ).not.toBeInTheDocument();
-    expect(within(navigation).getAllByRole('link')).toHaveLength(12);
+    expect(within(navigation).getAllByRole('link')).toHaveLength(13);
     expect(
       within(navigation).getByRole('link', { name: 'Home' })
     ).toHaveAttribute('href', '#dashboard-1');

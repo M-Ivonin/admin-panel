@@ -3,6 +3,7 @@
 import { FileText, CalendarDays, CalendarCheck, Users } from 'lucide-react';
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import type { PortraitResponse } from '@/lib/api/user-portrait';
+import { displayLabel } from '@/components/updated-home-analytics/presentation';
 
 type ReadyPortrait = Extract<PortraitResponse, { status: 'ready' }>;
 const number = (value: number | null) =>
@@ -21,6 +22,7 @@ const surface = { p: { xs: 2, md: 2.5 }, minWidth: 0 };
 export function PortraitOverview({ data }: { data: ReadyPortrait }) {
   const { snapshot, selectedWindow: window } = data;
   const current = snapshot.current;
+  const livePredictions = window.livePredictions;
   const checkedAt = data.freshness.lastCheckedAt;
   const sourcesChecked =
     Boolean(checkedAt) && data.freshness.sourcesStale === false;
@@ -29,6 +31,48 @@ export function PortraitOverview({ data }: { data: ReadyPortrait }) {
     : 'Source check overdue';
   return (
     <Stack spacing={2}>
+      {livePredictions ? (
+        <Paper component="section" aria-label="Live Predictions" sx={surface}>
+          <Stack spacing={1}>
+            <Typography variant="h6">Live Predictions</Typography>
+            <Stack direction="row" gap={1} flexWrap="wrap" useFlexGap>
+              <Chip
+                size="small"
+                label={`Feed opens: ${number(livePredictions.feedOpens)}`}
+              />
+              <Chip
+                size="small"
+                label={`Detail opens: ${number(livePredictions.detailOpens)}`}
+              />
+              <Chip
+                size="small"
+                label={`Distinct matches: ${number(livePredictions.matches)}`}
+              />
+            </Stack>
+            <Typography variant="body2" color="text.secondary">
+              Last activity {displayLabel(livePredictions.lastAction)} ·{' '}
+              {stamp(livePredictions.lastAt)}
+            </Typography>
+            {livePredictions.fixtureIds.length > 0 ? (
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                Recent match IDs {livePredictions.fixtureIds.join(', ')}
+              </Typography>
+            ) : null}
+            {livePredictions.leagues.length > 0 ? (
+              <Stack direction="row" gap={1} flexWrap="wrap" useFlexGap>
+                {livePredictions.leagues.map(({ leagueId, matches }) => (
+                  <Chip
+                    key={leagueId}
+                    size="small"
+                    variant="outlined"
+                    label={`League ${leagueId} · ${number(matches)} ${matches === 1 ? 'match' : 'matches'}`}
+                  />
+                ))}
+              </Stack>
+            ) : null}
+          </Stack>
+        </Paper>
+      ) : null}
       <Box
         component="section"
         sx={{
