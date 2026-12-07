@@ -31,7 +31,7 @@ function cohort(number: number): RetentionCohort {
   };
 }
 
-function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Pick<RetentionReport, 'source' | 'firebaseHistory'>) {
+function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Pick<RetentionReport, 'source' | 'firebaseHistory'>, includesHistoricalCohorts = false) {
   const report: RetentionReport = {
     filters: {
       from: cohorts[0].period.from,
@@ -48,7 +48,7 @@ function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'week
     ...extra,
   };
   const apply = jest.fn();
-  mockedReport.mockReturnValue({ applied: report.filters, apply, report, error: undefined, loading: false });
+  mockedReport.mockReturnValue({ applied: report.filters, apply, report, historyUnavailable: undefined, includesHistoricalCohorts, error: undefined, loading: false });
   render(<RetentionDashboard />);
   return apply;
 }
@@ -115,31 +115,21 @@ it('renders a confirmed zero, a partial count and missing coverage as different 
 });
 
 
-it('opens Firebase history with the archive range and labels its weekly sessions separately', () => {
-  const firebaseHistory = { from: '2026-10-26', to: '2026-11-29' };
-  const apply = renderReport([cohort(0)], 'monthly', { firebaseHistory });
-  fireEvent.click(screen.getByRole('button', { name: 'Historical · Firebase' }));
-  expect(apply).toHaveBeenCalledWith(expect.objectContaining({ ...firebaseHistory, source: 'firebase', granularity: 'weekly' }));
-});
-
-it('shows the historical source and W1/W2 chart in Firebase mode', () => {
-  renderReport([cohort(0)], 'weekly', { source: 'firebase' });
-  expect(screen.getByRole('heading', { name: 'Cohort retention · Firebase' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Weekly session return rate' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Monthly' })).not.toBeInTheDocument();
-});
-
-
-it('keeps the selected acquisition dates when they overlap the Firebase archive', () => {
-  const originalSearch = window.location.search;
-  window.location.search = '?from=2026-10-01&to=2026-10-31';
-  try {
-    const apply = renderReport([cohort(9)], 'monthly', { firebaseHistory: { from: '2026-10-26', to: '2026-11-29' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Historical · Firebase' }));
-    expect(apply).toHaveBeenCalledWith(expect.objectContaining({
-      from: '2026-10-01', to: '2026-10-31', source: 'firebase', granularity: 'weekly',
-    }));
-  } finally {
-    window.location.search = originalSearch;
-  }
+it('shows historical and current counts in one weekly table without source labels', () => {
+  const archive = cohort(9);
+  const current = cohort(10);
+  archive.cells[0] = { ...archive.cells[0], denominator: 157, retained: 157 };
+  current.cells[0] = { ...current.cells[0], denominator: 70, retained: 70 };
+  current.cells[1] = { ...current.cells[1], denominator: 70, retained: 35, rate: 50, status: 'Partial' };
+  renderReport([archive, current], 'weekly', { firebaseHistory: { from: archive.period.from, to: archive.period.to } }, true);
+  const table = within(screen.getByRole('table', { name: 'Cohort retention' }));
+  expect(table.getByLabelText(/157 new/)).toBeVisible();
+  expect(table.getByLabelText(/70 new/)).toBeVisible();
+  expect(table.queryByText(/Firebase|SirBro/)).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Weekly return rate' })).toBeVisible();
+  expect(screen.getByLabelText(/W1.+35 of 70 returned.+Partial period/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Data coverage/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Metric breakdown' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Historical · Firebase' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Monthly' })).toBeVisible();
 });

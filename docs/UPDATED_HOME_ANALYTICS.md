@@ -88,7 +88,7 @@ response remains available in the JSON export.
 
 The Retention section links to Analytics → Retention and passes the selected
 UTC dates as first-open dates. The app-wide report uses first-open platform
-and country, with returns from either platform. Switch between calendar months
+and country. Tracked returns can come from either platform. Switch between calendar months
 and Monday–Sunday weeks. The cohort table shows up to 12 rows and 12
 calendar columns at once. Use the cohort arrows to see earlier first opens,
 and the activity arrows to see later returns for those same cohorts. Bold
@@ -96,9 +96,12 @@ diagonal counts are new users. The cells after the diagonal show the return
 count and rate. Export CSV includes all calendar cells for the applied
 filters and selected grouping.
 The data coverage section shows the latest fully covered day and known gaps
-in the selected acquisition and follow-up periods.
+in the selected acquisition and follow-up periods for the tracked report.
+Weekly omits that summary when the table includes historical cohorts.
 
-When a Firebase archive is available, switch to **Historical · Firebase** to
-see first opens and weekly session returns by installation. Select **SirBro
-activity** to compare the same dates using the foreground report. The CSV
-`source` column identifies the selected source for every calendar cell.
+Weekly opens by default and combines the tracked and historical calendar in one
+view. For any week with confirmed or partial tracked acquisitions, use that
+whole cohort. Where tracked coverage is unavailable, use the historical week
+with its own follow-ups if its acquisition window is covered. Each week's first
+opens and returns use the same cohort denominator. Both charts and the CSV
+use those same displayed cohorts. The covered archive currently supports Weekly.
