@@ -23,6 +23,7 @@ export interface RetentionCell {
   rate: number | null;
   status: RetentionStatus;
   acquisitionCovered?: true;
+  timeZone?: 'UTC+03:00';
 }
 
 export interface RetentionMetric {

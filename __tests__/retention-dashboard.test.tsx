@@ -114,6 +114,17 @@ it('renders a confirmed zero, a partial count and missing coverage as different 
   expect(within(secondRow!).getAllByRole('cell')[0]).toBeEmptyDOMElement();
 });
 
+it('shows the calendar time zone on historical monthly cells only', () => {
+  const historical = cohort(0);
+  historical.cells[1] = { ...historical.cells[1], timeZone: 'UTC+03:00' };
+  renderReport([historical, cohort(1)]);
+
+  const table = within(screen.getByRole('table', { name: 'Cohort retention' }));
+  expect(table.getByLabelText(/M1.+2026-01-01.+UTC\+03:00/)).toBeVisible();
+  expect(table.getByLabelText(/^M1 · First opens 2026-02-01/)).not.toHaveAccessibleName(/UTC\+03:00/);
+  expect(screen.getByText('UTC+03:00 applies where shown in cell details.')).toBeVisible();
+});
+
 
 it('shows historical and current counts in one weekly table without source labels', () => {
   const archive = cohort(9);

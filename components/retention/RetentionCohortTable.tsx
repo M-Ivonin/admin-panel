@@ -112,7 +112,14 @@ export function RetentionCohortTable({ report }: { report: RetentionReport }) {
   return (
     <Paper variant="outlined" sx={{ minWidth: 0 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" useFlexGap flexWrap="wrap" gap={1} sx={{ px: 1.5, py: 1 }}>
-        <Typography component="h2" variant="subtitle1" fontWeight={700}>Cohort retention</Typography>
+        <Box>
+          <Typography component="h2" variant="subtitle1" fontWeight={700}>Cohort retention</Typography>
+          {rows.some(row => Array.from(row.byPeriod.values()).some(cell => cell.timeZone)) && (
+            <Typography variant="caption" color="text.secondary">
+              UTC+03:00 applies where shown in cell details.
+            </Typography>
+          )}
+        </Box>
         {rows.length > 0 && (
           <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
             {report.cohorts.length > pageSize && (
