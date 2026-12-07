@@ -68,3 +68,17 @@ dates. Opening an explicit October 10 link preserved both dates and the exact
 and an intercepted analytics response; it verifies local behavior, not PROD.
 The rendered date controls matched the requested range and existing UI styling,
 with no clipping or overlap in the affected area.
+
+## Live Predictions
+
+The Live Predictions section renders backend dashboard 14 and is included in the
+existing date filters and JSON export. It shows daily activity, sources, locked
+and unlocked detail opens, available content context, and the verified checkout
+funnel. The Home conversion percentages use instrumented Home visits. Historical
+events with incomplete navigation still appear in activity totals.
+
+The activity table pairs recorded events with distinct accounts for each action.
+Opening sources, viewed content and daily activity are collapsed by default.
+Viewed content shows five ranked entries per group plus any unknown bucket.
+Additional returned entries can be revealed within the group. The full report
+response remains available in the JSON export.

@@ -65,7 +65,7 @@ export function UpdatedHomeAnalyticsDashboard() {
             >
               Export JSON
             </Button>
-            <DataStatus />
+            <DataStatus dashboardCount={data?.dashboards.length} />
           </Stack>
         }
       />
@@ -128,7 +128,7 @@ export function UpdatedHomeAnalyticsDashboard() {
                 />
               ))}
             </Box>
-            <CoverageFooter />
+            <CoverageFooter dashboardCount={data.dashboards.length} />
           </>
         ) : null}
       </Stack>
@@ -136,7 +136,7 @@ export function UpdatedHomeAnalyticsDashboard() {
   );
 }
 
-function DataStatus() {
+function DataStatus({ dashboardCount }: { dashboardCount?: number }) {
   return (
     <Stack
       direction="row"
@@ -148,7 +148,9 @@ function DataStatus() {
         sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#68C96B' }}
       />
       <Typography sx={{ color: '#D8FBE9', fontSize: 12, fontWeight: 600 }}>
-        13 backend dashboards
+        {dashboardCount === undefined
+          ? 'Backend dashboards'
+          : `${dashboardCount} backend dashboards`}
       </Typography>
     </Stack>
   );
@@ -280,7 +282,7 @@ function DashboardIndex() {
   );
 }
 
-function CoverageFooter() {
+function CoverageFooter({ dashboardCount }: { dashboardCount: number }) {
   return (
     <Stack
       direction={{ xs: 'column', md: 'row' }}
@@ -298,8 +300,9 @@ function CoverageFooter() {
           Backend projection coverage
         </Typography>
         <Typography sx={{ color: '#A3A3A3', fontSize: 12 }}>
-          13 dashboards · backend values and definitions. Retention headers show
-          averages across cohorts; breakdowns preserve backend values.
+          {dashboardCount} dashboards · backend values and definitions.
+          Retention headers show averages across cohorts; breakdowns preserve
+          backend values.
         </Typography>
       </Stack>
       <Typography

@@ -43,6 +43,15 @@ export interface PortraitWindow {
   actions: PortraitActivity[];
   screens: PortraitActivity[];
   functions: Record<string, number | null>;
+  livePredictions?: {
+    feedOpens: number;
+    detailOpens: number;
+    matches: number;
+    fixtureIds: string[];
+    leagues: Array<{ leagueId: string; matches: number }>;
+    lastAction: string;
+    lastAt: string;
+  };
   chats: Record<string, number | null>;
   attempts: Array<{
     attemptId: string;
@@ -204,7 +213,8 @@ async function readPortrait<T>(
   });
   if (query.snapshotId) params.set('snapshotId', query.snapshotId);
   if (query.expectedAsOf) params.set('expectedAsOf', query.expectedAsOf);
-  if (query.expectedRevision) params.set('expectedRevision', query.expectedRevision);
+  if (query.expectedRevision)
+    params.set('expectedRevision', query.expectedRevision);
   if (timelineOnly) params.set('timelineOnly', 'true');
   const response = await adminAuthFetch({
     path: `/app-events/admin/engagement/portraits/${encodeURIComponent(userId)}?${params}`,
