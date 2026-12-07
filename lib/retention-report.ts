@@ -118,7 +118,8 @@ export function cellDescription(cell: RetentionCell, unit: 'M' | 'W') {
   const count = cell.denominator === null ? '' : cell.offset === 0
     ? ` · ${numberText(cell.denominator)} new`
     : ` · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator)} returned`;
-  return `${unit}${cell.offset} · First opens ${periodText(cell.firstOpenPeriod)} · Activity ${periodText(cell.activityPeriod)} · ${cell.status}${count}`;
+  const timeZone = cell.timeZone ? ` (${cell.timeZone})` : '';
+  return `${unit}${cell.offset} · First opens ${periodText(cell.firstOpenPeriod)} · Activity ${periodText(cell.activityPeriod)}${timeZone} · ${cell.status}${count}`;
 }
 
 export function retentionCsv({ filters, cohorts }: RetentionReport): string {
