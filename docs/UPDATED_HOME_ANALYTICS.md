@@ -89,6 +89,11 @@ response remains available in the JSON export.
 The Retention section links to Analytics → Retention and passes the selected
 UTC dates as first-open dates. The app-wide report uses first-open platform
 and country, with returns from either platform. Switch between calendar months
-and Monday–Sunday weeks. Export CSV downloads the displayed calendar cells.
+and Monday–Sunday weeks. The cohort table shows up to 12 rows and 12
+calendar columns at once. Use the cohort arrows to see earlier first opens,
+and the activity arrows to see later returns for those same cohorts. Bold
+diagonal counts are new users. The cells after the diagonal show the return
+count and rate. Export CSV includes all calendar cells for the applied
+filters and selected grouping.
 The data coverage section shows the latest fully covered day and known gaps
 in the selected acquisition and follow-up periods.
