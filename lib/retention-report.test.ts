@@ -1,8 +1,10 @@
-import { getRetentionReport, type RetentionCohort, type RetentionReport } from './api/retention';
+import { getRetentionReport, type RetentionCell, type RetentionCohort, type RetentionReport } from './api/retention';
 import { adminAuthFetch } from '@/modules/http/admin-auth-client';
 
 jest.mock('@/modules/http/admin-auth-client');
 import { loadCalendarRetention, retentionCsv, retentionFiltersFromUrl } from './retention-report';
+
+afterEach(() => jest.mocked(adminAuthFetch).mockReset());
 
 const emptyPeriod = { from: '2026-10-01', to: '2026-10-31' };
 const activity = { from: '2026-11-01', to: '2026-11-30' };
@@ -139,6 +141,99 @@ it('fills Monthly with a whole historical cohort and keeps its chart points and 
   } finally {
     fetch.mockReset();
   }
+});
+
+it('shows the confirmed part of a recent week from the archive as one cohort', async () => {
+  const primary = reportWith([calendarRow(liveWeek, nextWeek, null, null)], 'sirbro');
+  primary.cohorts[0].cells[0].status = 'Pending';
+  const available = calendarRow(liveWeek, nextWeek, 40, null);
+  available.cells[0].status = 'Partial';
+  available.cells[1].status = 'Pending';
+  const archive = reportWith([available], 'firebase');
+  jest.mocked(adminAuthFetch).mockClear()
+    .mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => archive } as Response);
+
+  const result = await loadCalendarRetention(weeklyFilters, signal);
+
+  expect(result.includesHistoricalCohorts).toBe(true);
+  expect(result.report.cohorts).toEqual([available]);
+  expect(retentionCsv(result.report)).toContain('0,40,40,,Partial');
+});
+
+it.each([false, true])('keeps a supported native partial cohort and fills a coverage gap as a whole (covered=%s)', async covered => {
+  const native = calendarRow(liveWeek, nextWeek, 1, 1);
+  native.cells[0].status = 'Partial';
+  if (covered) native.cells[0].acquisitionCovered = true;
+  const available = calendarRow(liveWeek, nextWeek, 78, 4);
+  available.cells[0].status = 'Partial';
+  const primary = reportWith([native], 'sirbro');
+  const archive = reportWith([available], 'firebase');
+  const fetch = jest.mocked(adminAuthFetch)
+    .mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => archive } as Response);
+  const result = await loadCalendarRetention(weeklyFilters, signal);
+  expect(result.report.cohorts).toEqual([covered ? native : available]);
+  expect(fetch).toHaveBeenCalledTimes(covered ? 1 : 2);
+});
+
+it('retains a verified native cohort with no first opens yet', async () => {
+  const native = calendarRow(liveWeek, nextWeek, null, null);
+  native.cells[0] = { ...native.cells[0], acquisitionCovered: true, status: 'Pending' };
+  const primary = reportWith([native], 'sirbro');
+  const fetch = jest.mocked(adminAuthFetch)
+    .mockResolvedValueOnce({ ok: true, json: async () => primary } as Response);
+  const result = await loadCalendarRetention(weeklyFilters, signal);
+  expect(result.report.cohorts).toEqual([native]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it.each(['weekly', 'monthly'] as const)('refreshes monthly headlines in %s view even if the calendar and Daily returns do not need the archive', async granularity => {
+  const filters = { ...weeklyFilters, from: '2026-05-01', to: '2026-12-07', granularity };
+  const periods = Array.from({ length: 8 }, (_, i) => ({
+    from: new Date(Date.UTC(2026, 4 + i, 1)).toISOString().slice(0, 10),
+    to: new Date(Date.UTC(2026, 5 + i, 0)).toISOString().slice(0, 10),
+  }));
+  const month = (i: number, denominator: number | null, retained: number | null, status?: RetentionCell['status']): RetentionCell => {
+    const cell = calendarRow(periods[i], periods[i + 1], denominator, retained).cells[1];
+    return status ? { ...cell, status } : cell;
+  };
+  const native = [
+    month(0, null, null),
+    month(1, null, null, 'Pending'),
+    month(2, 50, 10),
+    { ...month(3, null, null), acquisitionCovered: true as const },
+    month(4, 15, 3, 'Partial'),
+    month(5, 0, 0, 'No cohort'),
+    month(6, null, null, 'Pending'),
+  ];
+  const archived = [
+    month(0, 100, 40),
+    month(1, 10, 0),
+    month(2, 120, 2),
+    month(3, 140, 3),
+    month(4, 160, 4),
+    month(5, 180, 5),
+    month(6, 200, 7, 'Partial'),
+  ];
+  const primary = reportWith([], 'sirbro');
+  primary.filters = filters;
+  primary.firebaseHistory = { from: '2026-05-01', to: '2026-12-06', monthly: true };
+  primary.headlines = [{ key: 'M1', retained: 10, denominator: 50, rate: 20, latest: periods[2], status: 'Observed' }];
+  primary.breakdown = [{ ...primary.headlines[0], cells: native }];
+  const archive = reportWith([], 'firebase');
+  archive.filters = filters;
+  archive.breakdown = [{ key: 'M1', cells: archived, retained: 0, denominator: 0, rate: null, latest: null, status: 'Unavailable' }];
+  const fetch = jest.mocked(adminAuthFetch);
+  fetch.mockClear()
+    .mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => archive } as Response);
+
+  const result = await loadCalendarRetention(filters, signal);
+
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(result.report.headlines[0]).toEqual({ ...primary.headlines[0], retained: 50, denominator: 160, rate: 31.25 });
+  expect(result.report.breakdown[0].cells).toEqual([...archived.slice(0, 2), ...native.slice(2)]);
 });
 
 it('backfills confirmed exact-day cohorts in Monthly, preserves tracked zero and weights the chosen daily cohorts', async () => {
