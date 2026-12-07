@@ -3,7 +3,7 @@
 import { FileText, CalendarDays, CalendarCheck, Users } from 'lucide-react';
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import type { PortraitResponse } from '@/lib/api/user-portrait';
-import { displayLabel } from '@/components/updated-home-analytics/presentation';
+import { formatAppEventLabel } from '@/lib/app-events-labels';
 
 type ReadyPortrait = Extract<PortraitResponse, { status: 'ready' }>;
 const number = (value: number | null) =>
@@ -36,21 +36,33 @@ export function PortraitOverview({ data }: { data: ReadyPortrait }) {
           <Stack spacing={1}>
             <Typography variant="h6">Live Predictions</Typography>
             <Stack direction="row" gap={1} flexWrap="wrap" useFlexGap>
-              <Chip
-                size="small"
-                label={`Feed opens: ${number(livePredictions.feedOpens)}`}
-              />
-              <Chip
-                size="small"
-                label={`Detail opens: ${number(livePredictions.detailOpens)}`}
-              />
+              {livePredictions.actions ? (
+                livePredictions.actions.map(({ name, count }) => (
+                  <Chip
+                    key={name}
+                    size="small"
+                    label={`${formatAppEventLabel(name)}: ${number(count)}`}
+                  />
+                ))
+              ) : (
+                <>
+                  <Chip
+                    size="small"
+                    label={`Feed opens: ${number(livePredictions.feedOpens)}`}
+                  />
+                  <Chip
+                    size="small"
+                    label={`Detail opens: ${number(livePredictions.detailOpens)}`}
+                  />
+                </>
+              )}
               <Chip
                 size="small"
                 label={`Distinct matches: ${number(livePredictions.matches)}`}
               />
             </Stack>
             <Typography variant="body2" color="text.secondary">
-              Last activity {displayLabel(livePredictions.lastAction)} ·{' '}
+              Last activity {formatAppEventLabel(livePredictions.lastAction)} ·{' '}
               {stamp(livePredictions.lastAt)}
             </Typography>
             {livePredictions.fixtureIds.length > 0 ? (

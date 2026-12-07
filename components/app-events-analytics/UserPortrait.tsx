@@ -29,6 +29,7 @@ import type {
 } from '@/lib/api/user-portrait';
 import { useUserPortrait } from './useUserPortrait';
 import { PortraitDecisionHistory } from './PortraitDecisionHistory';
+import { LIVE_PREDICTION_EVENT_LABELS } from '@/lib/app-events-labels';
 
 const number = (value: number | null) =>
   value === null ? 'Unknown' : value.toLocaleString('en-US');
@@ -760,7 +761,7 @@ function TimelineRow({ event }: { event: PortraitTimelineFact }) {
         justifyContent="space-between"
       >
         <Typography variant="body2" fontWeight={600}>
-          {label(event.name)}
+          {LIVE_PREDICTION_EVENT_LABELS[event.name] ?? label(event.name)}
         </Typography>
         <Typography variant="caption" color="text.secondary">
           {stamp(event.at)} · {label(event.source)}

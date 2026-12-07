@@ -49,6 +49,7 @@ export interface PortraitWindow {
     matches: number;
     fixtureIds: string[];
     leagues: Array<{ leagueId: string; matches: number }>;
+    actions?: PortraitActivity[];
     lastAction: string;
     lastAt: string;
   };

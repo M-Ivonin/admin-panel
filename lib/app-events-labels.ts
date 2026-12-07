@@ -1,4 +1,14 @@
+export const LIVE_PREDICTION_EVENT_LABELS: Readonly<Record<string, string>> = {
+  live_predictions_panel_impression: 'Home block seen',
+  live_predictions_feed_opened: 'Live Predictions feed opened',
+  live_predictions_detail_opened: 'Prediction details opened',
+  live_predictions_unlock_clicked: 'Unlock tapped',
+  live_predictions_history_opened: 'Match history opened',
+  live_predictions_odds_outcome_selected: 'Chart outcome selected',
+};
+
 const EVENT_LABELS: Record<string, string> = {
+  ...LIVE_PREDICTION_EVENT_LABELS,
   for_you_feed_opened: 'For You feed opened',
   home_banner_clicked: 'Home banner clicked',
   subscription_paywall_opened: 'Subscription paywall opened',

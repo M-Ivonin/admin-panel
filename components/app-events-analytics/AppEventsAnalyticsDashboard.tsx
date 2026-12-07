@@ -49,6 +49,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   commerce: 'Commerce',
   feed: 'Feed',
   live: 'Live',
+  live_predictions: 'Live Predictions',
   live_challenge: 'Live Challenge',
   matches: 'Matches',
   prediction_markets: 'Prediction Markets',

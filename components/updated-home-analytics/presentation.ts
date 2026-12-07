@@ -3,6 +3,7 @@ import type {
   UpdatedHomeDashboardBlock,
   UpdatedHomeMetricValue,
 } from '@/lib/api/updated-home-analytics';
+import { LIVE_PREDICTION_EVENT_LABELS } from '@/lib/app-events-labels';
 
 export type UpdatedHomeSectionDefinition = {
   label: string;
@@ -52,12 +53,7 @@ const DISPLAY_LABELS: Readonly<Record<string, string>> = {
   purchase_succeeded: 'Verified purchase',
   locked_screen_viewed: 'Locked screen viewed',
   unlock_cta_clicked: 'Unlock CTA clicked',
-  live_predictions_panel_impression: 'Home block seen',
-  live_predictions_feed_opened: 'Live Predictions feed opened',
-  live_predictions_detail_opened: 'Prediction details opened',
-  live_predictions_unlock_clicked: 'Unlock tapped',
-  live_predictions_history_opened: 'Match history opened',
-  live_predictions_odds_outcome_selected: 'Chart outcome selected',
+  ...LIVE_PREDICTION_EVENT_LABELS,
   live_prediction_detail_opens_per_panel_viewer: 'Detail opens per Home viewer',
   live_prediction_unlocks_per_locked_viewer:
     'Verified purchases per locked viewer',
