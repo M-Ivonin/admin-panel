@@ -18,8 +18,10 @@ function connectedPath(points: (RetentionCell | null)[], x: (index: number) => n
   }).join(' ');
 }
 
-export function RetentionCharts({ cohorts, weekly, historical = false }: { cohorts: RetentionCohort[]; weekly: boolean; historical?: boolean }) {
-  const seriesLabels = historical ? ['W1', 'W2'] : ['D7', 'D30'];
+export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[]; weekly: boolean }) {
+  const seriesLabels = weekly ? ['W1', 'W2'] : ['D7', 'D30'];
+  const hasPartialReturns = weekly && cohorts.some(cohort =>
+    cohort.cells.slice(1, 3).some(cell => cell.status === 'Partial' && cell.rate !== null));
   const diagonals = cohorts.map(cohort => cohort.cells[0]);
   const maximum = Math.max(1, ...diagonals.map(cell => cell?.denominator ?? 0));
   const countStep = Math.max(1, Math.ceil(maximum / 4));
@@ -32,8 +34,8 @@ export function RetentionCharts({ cohorts, weekly, historical = false }: { cohor
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2,minmax(0,1fr))' }, gap: 2 }}>
       {[false, true].map(rates => {
         const title = rates
-          ? (historical ? 'Weekly session return rate' : 'Exact-day return rate')
-          : (historical ? 'First opens by installation' : 'New users');
+          ? (weekly ? 'Weekly return rate' : 'Exact-day return rate')
+          : 'First opens';
         const ticks = rates ? percentTicks : countTicks;
         const max = ticks[ticks.length - 1];
         return (
@@ -41,9 +43,10 @@ export function RetentionCharts({ cohorts, weekly, historical = false }: { cohor
             <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
               <Typography component="h2" variant="subtitle1" fontWeight={700}>{title}</Typography>
               {rates ? (
-                <Stack direction="row" gap={1.5}>
+                <Stack direction="row" useFlexGap flexWrap="wrap" gap={1.5}>
                   <Typography variant="caption" sx={{ color: d7Color }}>● {seriesLabels[0]}</Typography>
                   <Typography variant="caption" sx={{ color: d30Color }}>● {seriesLabels[1]}</Typography>
+                  {hasPartialReturns && <Typography variant="caption" color="warning.main">Partial period</Typography>}
                 </Stack>
               ) : diagonals.some(cell => cell?.status === 'Partial') ? (
                 <Typography variant="caption" color="warning.main">Partial period</Typography>
@@ -75,19 +78,20 @@ export function RetentionCharts({ cohorts, weekly, historical = false }: { cohor
                   ) : null;
                 })}
                 {rates ? (['d7', 'd30'] as const).map((key, series) => {
-                  const points = cohorts.map(cohort => historical ? cohort.cells[series + 1] : cohort[key]);
+                  const points = cohorts.map(cohort => weekly ? cohort.cells[series + 1] ?? null : cohort[key]);
                   const color = series === 0 ? d7Color : d30Color;
                   return (
                     <g key={key}>
                       <path d={connectedPath(points, x, value => y(value, max))} fill="none" stroke={color} strokeWidth={2} strokeDasharray={series ? '4 3' : undefined} />
                       {points.map((cell, index) => {
                         if (!cell || cell.rate === null) return null;
-                        const detail = `${seriesLabels[series]} · ${periodText(cell.firstOpenPeriod)} · ${rateText(cell.rate)} · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator ?? 0)} returned`;
+                        const partial = cell.status === 'Partial';
+                        const detail = `${seriesLabels[series]} · ${periodText(cell.firstOpenPeriod)} · ${rateText(cell.rate)} · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator ?? 0)} returned${partial ? ' · Partial period' : ''}`;
                         return (
                           <Tooltip key={index} title={detail} arrow>
                             <circle tabIndex={0} aria-label={detail} cx={x(index)} cy={y(cell.rate, max)}
-                              r={series === 0 ? 5 : 2.75} fill={series === 0 ? 'transparent' : color}
-                              stroke={color} strokeWidth={series === 0 ? 2 : 0} />
+                              r={series === 0 || partial ? 5 : 2.75} fill={series === 0 || partial ? 'transparent' : color}
+                              stroke={color} strokeWidth={series === 0 || partial ? 2 : 0} strokeDasharray={partial ? '2 2' : undefined} />
                           </Tooltip>
                         );
                       })}
