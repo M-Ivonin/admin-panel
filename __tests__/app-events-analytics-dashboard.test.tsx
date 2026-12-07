@@ -189,7 +189,7 @@ describe('AppEventsAnalyticsDashboard', () => {
     jest.useRealTimers();
   });
 
-  it('loads the default bounded range and renders KPIs, readable counts, and heatmap', async () => {
+  it('loads user events for the default range and renders KPIs, readable counts, and heatmap', async () => {
     render(<AppEventsAnalyticsDashboard />);
 
     expect(await screen.findByText('Total events')).toBeInTheDocument();
@@ -197,13 +197,16 @@ describe('AppEventsAnalyticsDashboard', () => {
     expect(screen.getByText('All platforms')).toBeInTheDocument();
     expect(screen.getByText('All versions')).toBeInTheDocument();
     expect(screen.getByText('All locales')).toBeInTheDocument();
-    expect(screen.getByText('All events')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Source' })).toHaveTextContent(
+      'User events'
+    );
     expect(screen.getByText('All categories')).toBeInTheDocument();
     expect(screen.getByText('All event keys')).toBeInTheDocument();
     expect(getAppEventsAnalytics).toHaveBeenCalledWith(
       expect.objectContaining({
         from: '2026-06-25T00:00:00.000Z',
         to: '2026-07-09T23:59:59.999Z',
+        sourceType: 'user',
       })
     );
     expect(screen.getAllByText('3').length).toBeGreaterThan(0);
@@ -442,21 +445,17 @@ describe('AppEventsAnalyticsDashboard', () => {
     expect(screen.getByRole('option', { name: 'es-419' })).toBeTruthy();
   });
 
-  it('filters analytics by event source type', async () => {
+  it('allows switching from user events to all events', async () => {
     render(<AppEventsAnalyticsDashboard />);
 
     await screen.findByText('Total events');
-    expect(screen.getByText('All events')).toBeInTheDocument();
-
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Source' }));
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'User events' })
-    );
+    fireEvent.click(await screen.findByRole('option', { name: 'All events' }));
 
     await waitFor(() =>
       expect(getAppEventsAnalytics).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          sourceType: 'user',
+          sourceType: '',
         })
       )
     );
