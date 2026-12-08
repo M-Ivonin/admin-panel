@@ -22,11 +22,41 @@ it('exposes the same diagonal, observed zero and unknown data in the CSV', () =>
       { firstOpenPeriod: emptyPeriod, activityPeriod: { from: '2026-12-01', to: '2026-12-31' }, offset: 2, denominator: null, retained: null, rate: null, status: 'Unavailable' },
     ] }],
   };
-  expect(retentionCsv(report).split('\r\n').slice(1, 4)).toEqual([
+  const csv = retentionCsv(report);
+  expect(csv.split('\r\n').slice(1, 4).map(line => line.split(',').slice(0, 10).join(','))).toEqual([
     'monthly,2026-10-01,2026-10-31,2026-10-01,2026-10-31,0,10,10,,Observed',
     'monthly,2026-10-01,2026-10-31,2026-11-01,2026-11-30,1,0,10,0.000000,Observed',
     'monthly,2026-10-01,2026-10-31,2026-12-01,2026-12-31,2,,,,Unavailable',
   ]);
+  expect(csv).toContain('calendar,M1,Returned in the next calendar month (M1),');
+});
+
+it('exports the cumulative card and distinct exact-day and elapsed rows with their definitions', () => {
+  const report = reportWith([calendarRow(archiveWeek, liveWeek, 2, 1)], 'sirbro');
+  const daily = { from: '2026-10-26', to: '2026-10-26' };
+  function metric(key: string, retained: number, from: string, to: string) {
+    const cell = { ...report.cohorts[0].cells[1], firstOpenPeriod: daily, activityPeriod: { from, to },
+      offset: 7, retained, rate: retained * 50 };
+    return { key, retained, denominator: 2, rate: retained * 50, status: 'Observed' as const, latest: daily, cells: [cell] };
+  }
+  report.breakdown = [
+    metric('D7', 0, '2026-11-02', '2026-11-02'),
+    metric('Within D7', 1, '2026-10-27', '2026-11-02'),
+    metric('Elapsed W1', 1, '2026-10-27', '2026-11-02'),
+  ];
+  report.headlines = [report.breakdown[0]];
+  report.breakdown[1].cells.push({ ...report.breakdown[1].cells[0], status: 'Partial' });
+
+  const csv = retentionCsv(report);
+  expect(csv).toContain('calendar,W1,Returned in the next calendar week (W1),');
+  expect(csv).toContain('0,2,0.000000,Observed,by_date,D7,Returned on day 7 (D7),');
+  expect(csv).toContain('1,2,50.000000,Observed,by_date,Within D7,Returned within 7 days,');
+  expect(csv).toContain('1,2,50.000000,Observed,by_date,Elapsed W1,D1–D7,');
+  expect(csv).toContain('1,2,50.000000,Observed,headline,Within D7,Returned within 7 days,');
+  expect(csv).toContain('Unique cohort users who opened on D7 ÷ fully observed cohort size × 100');
+  expect(csv).toContain('Unique cohort users who opened at least once in D1–D7 ÷ fully observed cohort size × 100');
+  expect(csv).toContain('7,,,,Partial,by_date,Within D7,');
+  expect(csv).not.toContain('headline,D7,');
 });
 
 it('uses the Firebase calendar at midnight while retaining applied URL filters and grouping', () => {

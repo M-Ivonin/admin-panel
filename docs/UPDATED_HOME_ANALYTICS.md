@@ -93,8 +93,8 @@ and Monday–Sunday weeks. The cohort table shows up to 12 rows and 12
 calendar columns at once. Use the cohort arrows to see earlier first opens,
 and the activity arrows to see later returns for those same cohorts. Bold
 diagonal counts are new users. The cells after the diagonal show the return
-count and rate. Export CSV includes all calendar cells for the applied
-filters and selected grouping.
+count and rate. Cell details spell out the return period, including the next
+calendar week (W1) and next calendar month (M1), and show its formula.
 The data coverage section shows the latest fully covered day and known gaps
 in the selected acquisition and follow-up periods for the tracked report.
 The panel omits that summary when the table includes historical cohorts.
@@ -106,12 +106,23 @@ the historical cohort with its own follow-ups. Monthly marks incomplete
 calendar periods and exact-day chart points as Partial. Counts and rates use
 the covered dates. Both charts and the CSV use the same displayed cohorts.
 
-Daily returns summarizes confirmed D1, D7, and D30 across the selected dates.
+The primary cards show returns within 7 and 30 days. Each user contributes
+once per window from D1 through DN. The card totals sum returned users and
+cohort sizes over dates with a fully elapsed window and complete coverage.
+The formula beside each card title explains how it is calculated.
+
+Daily returns summarizes confirmed exact D1, D7, and D30 across the selected dates.
 The archive fills missing acquisitions and returns for each covered date
 together. Current tracked cohorts with coverage take precedence.
 Use By date to inspect first-open cohorts for exact days D1, D7, D14, D30,
 D60, D90, D180 and D365, returns within 7 or 30 days, and seven-day windows
 from D1–D7 through D78–D84. Each mature cohort shows its return count, cohort
 size and percentage. The list shows the latest mature cohorts first, followed
-by dates with a status such as Pending, Unavailable or No cohort. Calendar
-periods stay in the cohort table and its CSV.
+by dates with a status such as Pending, Unavailable or No cohort. The selected
+metric shows its formula above the table. D0 is the first-open date. Exact D1
+and a D1-only window give the same rate.
+
+Export CSV includes the calendar cells for the selected grouping, the daily
+breakdowns for the applied filters, and the displayed card totals. Each row
+identifies its type, metric, full name, and formula. Pending and unavailable
+daily rows leave return counts and rates empty.

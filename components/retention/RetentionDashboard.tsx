@@ -8,17 +8,13 @@ import {
 import { DownloadOutlined, ExpandMore } from '@mui/icons-material';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import type { RetentionFilters, RetentionMetric, RetentionReport } from '@/lib/api/retention';
-import { numberText, periodText, rateText, retentionCalendarTime, retentionCsv, retentionFilterError, RETENTION_TIME_ZONE } from '@/lib/retention-report';
+import { dashboardRetentionMetrics, numberText, periodText, rateText, retentionCalendarTime, retentionCsv, retentionFilterError, retentionMetricDefinition, RETENTION_TIME_ZONE } from '@/lib/retention-report';
 import { countryCodeOptions } from '@/modules/match-ranking/country-scopes';
 import { RetentionCharts } from './RetentionCharts';
 import { RetentionCohortTable } from './RetentionCohortTable';
 import { RetentionDailyReturns } from './RetentionDailyReturns';
+import { RetentionFormula } from './RetentionFormula';
 import { useRetentionReport } from './useRetentionReport';
-
-const titles: Record<string, string> = {
-  D7: 'Returned on day 7', D30: 'Returned on day 30', M1: 'Returned next month',
-  M2: 'Month 2', M3: 'Month 3', M6: 'Month 6', M12: 'Month 12',
-};
 
 function exportReport(report: RetentionReport) {
   const url = URL.createObjectURL(new Blob([retentionCsv(report)], { type: 'text/csv;charset=utf-8' }));
@@ -112,17 +108,21 @@ function Coverage({ snapshot, timezone }: { snapshot: RetentionReport['snapshot'
 }
 
 function Metric({ metric, compact = false }: { metric: RetentionMetric; compact?: boolean }) {
+  const { label, formula } = retentionMetricDefinition(metric.key);
   return (
-    <Box sx={{ p: compact ? 1.5 : 2, minWidth: 0 }}>
-      <Typography component="h2" variant={compact ? 'caption' : 'body2'} fontWeight={700}>{titles[metric.key]}</Typography>
-      <Typography variant={compact ? 'h6' : 'h4'} fontWeight={750} sx={{ my: .35 }}>
+    <Box component="article" sx={{ p: compact ? 1.5 : 2, minWidth: 0 }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" gap={0.5}>
+        <Typography component="h2" variant={compact ? 'caption' : 'body2'} fontWeight={700}>{label}</Typography>
+        <RetentionFormula label={label} formula={formula} />
+      </Stack>
+      <Typography component="p" variant={compact ? 'h6' : 'h4'} fontWeight={750} sx={{ my: .35 }}>
         {metric.rate === null ? '—' : rateText(metric.rate)}
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary">
         {metric.rate === null ? metric.status : `${numberText(metric.retained)} of ${numberText(metric.denominator)} returned`}
       </Typography>
       <Typography variant="caption" display="block" color="text.secondary">
-        {metric.latest ? `Latest mature cohort ${periodText(metric.latest)}` : 'No mature cohort'}
+        {metric.latest ? `Latest mature cohort ${periodText(metric.latest)}` : 'No fully observed cohort'}
       </Typography>
     </Box>
   );
@@ -132,7 +132,7 @@ export function RetentionDashboard() {
   const { applied, apply, report, historyUnavailable, includesHistoricalCohorts, error, loading } = useRetentionReport();
   const timezone = report?.timezone ?? RETENTION_TIME_ZONE;
   const weekly = report?.filters.granularity === 'weekly';
-  const showMetrics = !includesHistoricalCohorts || report?.headlines.some(metric => metric.rate !== null);
+  const metrics = report && dashboardRetentionMetrics(report);
   return (
     <Box sx={{ minWidth: 0 }}>
       <AdminPageHeader title="App retention" subtitle={`SirBro · ${timezone}`} showBack={false} maxWidth={1440}
@@ -143,18 +143,20 @@ export function RetentionDashboard() {
         {loading && <LinearProgress aria-label="Loading retention" />}
         {error && <Alert severity="error">{error}</Alert>}
         {historyUnavailable && <Alert severity="warning">Historical cohorts could not be loaded.</Alert>}
-        {report && (
+        {report && metrics && (
           <>
             {!includesHistoricalCohorts && <Coverage snapshot={report.snapshot} timezone={timezone} />}
             {!report.snapshot.refreshedAt && !includesHistoricalCohorts && <Alert severity="info">No retention snapshot is available yet.</Alert>}
-            {showMetrics && <>
+            {metrics.primary.length > 0 && (
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3,minmax(0,1fr))' }, gap: 1.5 }}>
-                {report.headlines.slice(0, 3).map(metric => <Paper variant="outlined" key={metric.key}><Metric metric={metric} /></Paper>)}
+                {metrics.primary.map(metric => <Paper variant="outlined" key={metric.key}><Metric metric={metric} /></Paper>)}
               </Box>
+            )}
+            {metrics.later.length > 0 && (
               <Paper variant="outlined" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', sm: 'repeat(4,minmax(0,1fr))' } }}>
-                {report.headlines.slice(3).map(metric => <Metric key={metric.key} metric={metric} compact />)}
+                {metrics.later.map(metric => <Metric key={metric.key} metric={metric} compact />)}
               </Paper>
-            </>}
+            )}
             <ToggleButtonGroup exclusive value={report.filters.granularity} size="small" aria-label="Cohort grouping"
               onChange={(_, granularity: RetentionFilters['granularity'] | null) => {
                 if (granularity && applied) apply({ ...applied, granularity });

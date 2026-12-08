@@ -1,6 +1,6 @@
 import { Box, Paper, Stack, Tooltip, Typography } from '@mui/material';
 import type { RetentionCohort, RetentionCell } from '@/lib/api/retention';
-import { numberText, periodText, rateText } from '@/lib/retention-report';
+import { numberText, periodText, rateText, retentionMetricDefinition } from '@/lib/retention-report';
 
 const d7Color = '#a990ff';
 const d30Color = '#8ccafa';
@@ -19,7 +19,7 @@ function connectedPath(points: (RetentionCell | null)[], x: (index: number) => n
 }
 
 export function RetentionCharts({ cohorts, weekly }: { cohorts: RetentionCohort[]; weekly: boolean }) {
-  const seriesLabels = weekly ? ['W1', 'W2'] : ['D7', 'D30'];
+  const seriesLabels = (weekly ? ['W1', 'W2'] : ['D7', 'D30']).map(key => retentionMetricDefinition(key).label);
   const hasPartialReturns = cohorts.some(cohort =>
     (weekly ? cohort.cells.slice(1, 3) : [cohort.d7, cohort.d30])
       .some(cell => cell?.status === 'Partial' && cell.rate !== null));

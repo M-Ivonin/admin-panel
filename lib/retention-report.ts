@@ -135,22 +135,83 @@ export const periodText = ({ from, to }: Period) => from === to ? from : `${from
 export const rateText = (rate: number) => `${rate === 0 ? '0' : rate.toFixed(1)}%`;
 export const numberText = (value: number) => value.toLocaleString('en-US');
 
+export function retentionMetricDefinition(key: string) {
+  const match = /^(Within D|Elapsed W|D|W|M)(\d+)$/.exec(key);
+  if (!match) return { key, label: key, formula: '' };
+  const [, kind, value] = match;
+  const offset = Number(value);
+  const returnRate = (when: string, denominator: string) =>
+    `Unique cohort users who opened ${when} ÷ ${denominator} × 100`;
+  const observedSize = 'fully observed cohort size';
+  if (kind === 'D') return {
+    key, label: `Returned on day ${offset} (${key})`, formula: returnRate(`on ${key}`, observedSize),
+  };
+  if (kind === 'Within D') return {
+    key, label: `Returned within ${offset} ${offset === 1 ? 'day' : 'days'}`,
+    formula: returnRate(`at least once in ${offset === 1 ? 'D1' : `D1–D${offset}`}`, observedSize),
+  };
+  if (kind === 'Elapsed W') {
+    const label = `D${offset * 7 - 6}–D${offset * 7}`;
+    return { key, label, formula: returnRate(`at least once in ${label}`, observedSize) };
+  }
+  const period = kind === 'W' ? 'week' : 'month';
+  if (offset === 0) return {
+    key, label: `First opens (${key})`, formula: `Count of users who first opened during the cohort’s calendar ${period}`,
+  };
+  const when = offset === 1 ? `in the next calendar ${period}` : `${offset} calendar ${period}s later`;
+  return { key, label: `Returned ${when} (${key})`, formula: returnRate(`at least once ${when}`, 'cohort size used for the rate') };
+}
+
+export function dashboardRetentionMetrics(report: RetentionReport) {
+  const within = ['Within D7', 'Within D30'].flatMap(key => {
+    const metric = report.breakdown.find(item => item.key === key);
+    return metric ? [metric] : [];
+  });
+  const monthly = report.headlines.filter(metric => /^M\d+$/.test(metric.key));
+  return {
+    primary: [...within, ...monthly.filter(metric => metric.key === 'M1')],
+    later: monthly.filter(metric => metric.key !== 'M1'),
+  };
+}
+
 export function cellDescription(cell: RetentionCell, unit: 'M' | 'W') {
   const count = cell.denominator === null ? '' : cell.offset === 0
     ? ` · ${numberText(cell.denominator)} new`
     : ` · ${numberText(cell.retained ?? 0)} of ${numberText(cell.denominator)} returned`;
   const timeZone = cell.timeZone ? ` (${cell.timeZone})` : '';
-  return `${unit}${cell.offset} · First opens ${periodText(cell.firstOpenPeriod)} · Activity ${periodText(cell.activityPeriod)}${timeZone} · ${cell.status}${count}`;
+  const metric = retentionMetricDefinition(`${unit}${cell.offset}`);
+  return `${metric.label} · First opens ${periodText(cell.firstOpenPeriod)} · Activity ${periodText(cell.activityPeriod)}${timeZone} · ${cell.status}${count} · ${metric.formula}`;
 }
 
-export function retentionCsv({ filters, cohorts }: RetentionReport): string {
-  const rows = cohorts.flatMap(({ cells }) => cells.map(cell => [
-    filters.granularity, cell.firstOpenPeriod.from, cell.firstOpenPeriod.to,
-    cell.activityPeriod.from, cell.activityPeriod.to, cell.offset,
-    cell.retained, cell.denominator, cell.rate?.toFixed(6), cell.status,
-  ].map(value => value ?? '').join(',')));
+export function retentionCsv(report: RetentionReport): string {
+  const { filters, cohorts, breakdown } = report;
+  const unit = filters.granularity === 'weekly' ? 'W' : 'M';
+  const { primary, later } = dashboardRetentionMetrics(report);
+  const csvLine = (values: (string | number | null | undefined)[]) => values.map(value => {
+    const text = String(value ?? '');
+    return /[,"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }).join(',');
+  const definition = (scope: string, key: string) => {
+    const { label, formula } = retentionMetricDefinition(key);
+    return [scope, key, label, formula];
+  };
+  const cellRow = (cell: RetentionCell, scope: 'calendar' | 'by_date', key: string) => {
+    const complete = scope === 'calendar' || cell.status === 'Observed';
+    return csvLine([
+      scope === 'calendar' ? filters.granularity : 'daily', cell.firstOpenPeriod.from, cell.firstOpenPeriod.to,
+      cell.activityPeriod.from, cell.activityPeriod.to, cell.offset,
+      complete ? cell.retained : null, complete || cell.status === 'No cohort' ? cell.denominator : null,
+      complete ? cell.rate?.toFixed(6) : null, cell.status, ...definition(scope, key),
+    ]);
+  };
   return [
-    'granularity,first_open_from,first_open_to,activity_from,activity_to,period_offset,retained_count,denominator,rate_percent,status',
-    ...rows,
+    'granularity,first_open_from,first_open_to,activity_from,activity_to,period_offset,retained_count,denominator,rate_percent,status,row_type,metric,metric_name,formula',
+    ...cohorts.flatMap(({ cells }) => cells.map(cell => cellRow(cell, 'calendar', `${unit}${cell.offset}`))),
+    ...breakdown.filter(({ key }) => !key.startsWith('M')).flatMap(metric => metric.cells.map(cell => cellRow(cell, 'by_date', metric.key))),
+    ...[...primary, ...later].map(metric => csvLine([
+      metric.key.startsWith('M') ? 'monthly' : 'daily', filters.from, filters.to, null, null, null,
+      metric.rate === null ? null : metric.retained, metric.rate === null ? null : metric.denominator,
+      metric.rate?.toFixed(6), metric.status, ...definition('headline', metric.key),
+    ])),
   ].join('\r\n') + '\r\n';
 }

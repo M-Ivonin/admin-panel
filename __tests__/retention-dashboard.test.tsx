@@ -31,7 +31,7 @@ function cohort(number: number): RetentionCohort {
   };
 }
 
-function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Partial<Pick<RetentionReport, 'source' | 'firebaseHistory' | 'breakdown'>>, includesHistoricalCohorts = false) {
+function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'weekly' = 'monthly', extra?: Partial<Pick<RetentionReport, 'source' | 'firebaseHistory' | 'breakdown' | 'headlines'>>, includesHistoricalCohorts = false) {
   const report: RetentionReport = {
     filters: {
       from: cohorts[0].period.from,
@@ -52,6 +52,31 @@ function renderReport(cohorts: RetentionCohort[], granularity: 'monthly' | 'week
   render(<RetentionDashboard />);
   return apply;
 }
+
+it('uses cumulative returns for the primary cards and keeps exact-day detail separate', () => {
+  const day = (n: number) => ({ from: `2026-10-${String(n).padStart(2, '0')}`, to: `2026-10-${String(n).padStart(2, '0')}` });
+  function metric(key: string, retained: number, start: number, end = start) {
+    return {
+      key, retained, denominator: 2, rate: retained * 50, status: 'Observed' as const, latest: day(1),
+      cells: [{ ...cohort(9).cells[1], offset: end - 1, firstOpenPeriod: day(1), activityPeriod: { from: day(start).from, to: day(end).to },
+        retained, denominator: 2, rate: retained * 50 }],
+    };
+  }
+  const exact = [metric('D7', 0, 8), metric('D30', 0, 31)];
+  renderReport([cohort(9)], 'weekly', {
+    headlines: exact,
+    breakdown: [...exact, metric('Within D7', 1, 2, 8), metric('Within D30', 1, 2, 31)],
+  });
+
+  for (const days of [7, 30]) {
+    const heading = screen.getByRole('heading', { name: `Returned within ${days} days` });
+    expect(heading.closest('article')).toHaveTextContent('1 of 2 returned');
+    expect(heading.closest('article')).toHaveTextContent('50.0%');
+  }
+  const detail = within(screen.getByRole('region', { name: 'Daily returns' }));
+  expect(detail.getByText('Returned on day 7 (D7)').parentElement).toHaveTextContent('0 of 2 returned');
+  expect(detail.getByText('Returned on day 30 (D30)').parentElement).toHaveTextContent('0 of 2 returned');
+});
 
 it('shows twelve calendar columns and keeps cohorts in place when browsing follow-up periods', () => {
   const apply = renderReport(Array.from({ length: 12 }, (_, index) => cohort(index)));
@@ -121,7 +146,7 @@ it('shows the calendar time zone on historical monthly cells only', () => {
 
   const table = within(screen.getByRole('table', { name: 'Cohort retention' }));
   expect(table.getByLabelText(/M1.+2026-01-01.+UTC\+03:00/)).toBeVisible();
-  expect(table.getByLabelText(/^M1 · First opens 2026-02-01/)).not.toHaveAccessibleName(/UTC\+03:00/);
+  expect(table.getByLabelText(/^Returned in the next calendar month \(M1\) · First opens 2026-02-01/)).not.toHaveAccessibleName(/UTC\+03:00/);
   expect(screen.getByText('UTC+03:00 applies where shown in cell details.')).toBeVisible();
 });
 
@@ -174,25 +199,25 @@ it('summarizes D1, D7 and D30 and prioritizes mature cohorts when expanding date
   ] });
 
   const section = within(screen.getByRole('region', { name: 'Daily returns' }));
-  expect(section.getByText('Next day (D1)')).toBeVisible();
+  expect(section.getByText('Returned on day 1 (D1)')).toBeVisible();
   expect(section.getByText('16.7%')).toBeVisible();
   expect(section.getByText('25 of 150 returned')).toBeVisible();
-  expect(section.getByText('Day 7 (D7)')).toBeVisible();
+  expect(section.getByText('Returned on day 7 (D7)')).toBeVisible();
   expect(section.getByText('0%')).toBeVisible();
-  expect(section.getByText('Day 30 (D30)')).toBeVisible();
+  expect(section.getByText('Returned on day 30 (D30)')).toBeVisible();
   expect(section.queryByText('100.0%')).not.toBeInTheDocument();
   expect(section.queryByRole('table')).not.toBeInTheDocument();
 
   fireEvent.click(section.getByRole('button', { name: 'By date' }));
-  const dates = within(section.getByRole('table', { name: 'Next day (D1) by date' }));
+  const dates = within(section.getByRole('table', { name: 'Returned on day 1 (D1) by date' }));
   const rows = dates.getAllByRole('row');
   expect(rows).toHaveLength(4);
   expect(within(rows[1]).getByText('2026-10-28')).toBeVisible();
   expect(within(rows[3]).getByText('2026-10-26')).toBeVisible();
   expect(within(rows[3]).getByText('Unavailable')).toBeVisible();
   fireEvent.mouseDown(section.getByRole('combobox', { name: 'Metric' }));
-  fireEvent.click(screen.getByRole('option', { name: 'Day 7 (D7)' }));
-  expect(within(section.getByRole('table', { name: 'Day 7 (D7) by date' })).getByText('2026-10-23')).toBeVisible();
+  fireEvent.click(screen.getByRole('option', { name: 'Returned on day 7 (D7)' }));
+  expect(within(section.getByRole('table', { name: 'Returned on day 7 (D7) by date' })).getByText('2026-10-23')).toBeVisible();
 });
 
 it('shows exact-day and elapsed metrics with the selected cohort count and range', () => {
@@ -215,7 +240,7 @@ it('shows exact-day and elapsed metrics with the selected cohort count and range
   const section = within(screen.getByRole('region', { name: 'Daily returns' }));
   fireEvent.click(section.getByRole('button', { name: 'By date' }));
   for (const [label, period] of [
-    ['Day 14 (D14)', '2026-10-15'],
+    ['Returned on day 14 (D14)', '2026-10-15'],
     ['Returned within 30 days', '2026-10-02 to 2026-10-31'],
     ['D78–D84', '2026-12-18 to 2026-12-24'],
   ]) {
