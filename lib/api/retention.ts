@@ -51,7 +51,7 @@ export interface RetentionReport {
   source?: RetentionSource;
   firebaseHistory?: (Period & { daily?: boolean; monthly?: boolean }) | null;
   filters: RetentionFilters;
-  timezone: 'UTC';
+  timezone: 'UTC' | 'UTC+03:00';
   snapshot: {
     refreshedAt: string | null;
     completeThrough: string | null;

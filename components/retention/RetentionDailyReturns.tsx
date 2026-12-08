@@ -13,7 +13,7 @@ const dailyMetrics = [
 ];
 const datePageSize = 7;
 
-export function RetentionDailyReturns({ breakdown }: { breakdown: RetentionReport['breakdown'] }) {
+export function RetentionDailyReturns({ breakdown, timezone }: { breakdown: RetentionReport['breakdown']; timezone: RetentionReport['timezone'] }) {
   const headingId = useId();
   const datesId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -75,7 +75,7 @@ export function RetentionDailyReturns({ breakdown }: { breakdown: RetentionRepor
             )}
             <TableContainer>
               <Table size="small" aria-label={`${active.label} by date`} sx={{ '& th, & td': { px: { xs: .75, sm: 1.5 } } }}>
-                <TableHead><TableRow><TableCell>First open (UTC)</TableCell><TableCell>Return date (UTC)</TableCell><TableCell>Returned</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>First open ({timezone})</TableCell><TableCell>Return date ({timezone})</TableCell><TableCell>Returned</TableCell></TableRow></TableHead>
                 <TableBody>
                   {dates.slice(0, visibleDates).map(cell => (
                     <TableRow key={cell.firstOpenPeriod.from}>
