@@ -114,7 +114,8 @@ The formula beside each card title explains how it is calculated.
 Daily returns summarizes confirmed exact D1, D7, and D30 across the selected dates.
 The archive fills missing acquisitions and returns for each covered date
 together. Current tracked cohorts with coverage take precedence.
-Use By date to inspect first-open cohorts for exact days D1, D7, D14, D30,
+The date breakdown is always visible under Daily returns. Use the Metric selector
+to inspect first-open cohorts for exact days D1, D7, D14, D30,
 D60, D90, D180 and D365, returns within 7 or 30 days, and seven-day windows
 from D1–D7 through D78–D84. Each mature cohort shows its return count, cohort
 size and percentage. The list shows the latest mature cohorts first, followed

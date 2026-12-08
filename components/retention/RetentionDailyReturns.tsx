@@ -19,35 +19,21 @@ const datePageSize = 7;
 
 export function RetentionDailyReturns({ breakdown, timezone }: { breakdown: RetentionReport['breakdown']; timezone: RetentionReport['timezone'] }) {
   const headingId = useId();
-  const datesId = useId();
-  const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState('D1');
   const [visibleDates, setVisibleDates] = useState(datePageSize);
   const metricsByKey = new Map(breakdown.map(metric => [metric.key, metric]));
   const hasSummary = summaryMetrics.some(({ key }) => metricsByKey.get(key)?.rate != null);
   const hasDates = returnMetrics.some(({ key }) => metricsByKey.get(key)?.cells.length);
   const active = returnMetrics.find(({ key }) => key === selected) ?? returnMetrics[0];
-  const cells = expanded ? metricsByKey.get(active.key)?.cells ?? [] : [];
+  const cells = metricsByKey.get(active.key)?.cells ?? [];
   const dates = [...cells].reverse().sort((a, b) => Number(b.status === 'Observed') - Number(a.status === 'Observed'));
-
-  function toggleDates() {
-    setExpanded(!expanded);
-    setVisibleDates(datePageSize);
-  }
 
   return (
     <Paper component="section" variant="outlined" aria-labelledby={headingId} sx={{ px: 1.5, py: 1 }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-        <Typography id={headingId} component="h2" variant="subtitle1" fontWeight={700}>Daily returns</Typography>
-        {hasDates && (
-          <Button size="small" onClick={toggleDates} aria-expanded={expanded} aria-controls={datesId}>
-            {expanded ? 'Hide dates' : 'By date'}
-          </Button>
-        )}
-      </Stack>
+      <Typography id={headingId} component="h2" variant="subtitle1" fontWeight={700}>Daily returns</Typography>
       {!hasSummary ? (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: .25 }}>
-          {hasDates ? 'No confirmed rates for D1, D7 or D30.' : 'Daily return data is not available yet.'}
+        hasDates && <Typography variant="body2" color="text.secondary" sx={{ mt: .25 }}>
+          No confirmed rates for D1, D7 or D30.
         </Typography>
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, py: .5 }}>
@@ -74,53 +60,51 @@ export function RetentionDailyReturns({ breakdown, timezone }: { breakdown: Rete
           })}
         </Box>
       )}
-      <Box id={datesId} hidden={!expanded || !hasDates}>
-        {expanded && hasDates && (
-          <Stack gap={1} sx={{ mt: 1, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-            <TextField select label="Metric" size="small" value={active.key} sx={{ alignSelf: 'flex-start', width: 'min(100%, 280px)' }}
-              onChange={event => { setSelected(event.target.value); setVisibleDates(datePageSize); }}>
-              {groups.flatMap(group => [
-                <ListSubheader key={group.label}>{group.label}</ListSubheader>,
-                ...group.metrics.map(({ key, label }) => <MenuItem key={key} value={key}>{label}</MenuItem>),
-              ])}
-            </TextField>
-            <Typography variant="caption" color="text.secondary">{active.formula}</Typography>
-            {dates.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">Data for this metric is unavailable.</Typography>
-            ) : (
-              <TableContainer>
-                <Table size="small" aria-label={`${active.label} by date`} sx={{ '& th, & td': { px: { xs: .75, sm: 1.5 } } }}>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>First open ({timezone})</TableCell>
-                      <TableCell>Return period ({timezone})</TableCell>
-                      <TableCell>Returned</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {dates.slice(0, visibleDates).map(cell => (
-                      <TableRow key={cell.firstOpenPeriod.from}>
-                        <TableCell component="th" scope="row">{periodText(cell.firstOpenPeriod)}</TableCell>
-                        <TableCell>{periodText(cell.activityPeriod)}</TableCell>
-                        <TableCell>
-                          {cell.status === 'Observed' && cell.retained !== null && cell.denominator !== null && cell.rate !== null
-                            ? `${numberText(cell.retained)} of ${numberText(cell.denominator)} (${rateText(cell.rate)})`
-                            : cell.status}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-            {dates.length > visibleDates && (
-              <Button size="small" onClick={() => setVisibleDates(visibleDates + datePageSize)} sx={{ alignSelf: 'flex-start' }}>
-                Show more dates
-              </Button>
-            )}
-          </Stack>
+      <Stack gap={1} sx={{ mt: 1, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <TextField select label="Metric" size="small" value={active.key} sx={{ alignSelf: 'flex-start', width: 'min(100%, 280px)' }}
+          onChange={event => { setSelected(event.target.value); setVisibleDates(datePageSize); }}>
+          {groups.flatMap(group => [
+            <ListSubheader key={group.label}>{group.label}</ListSubheader>,
+            ...group.metrics.map(({ key, label }) => <MenuItem key={key} value={key}>{label}</MenuItem>),
+          ])}
+        </TextField>
+        <Typography variant="caption" color="text.secondary">{active.formula}</Typography>
+        {dates.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            {hasDates ? 'Data for this metric is unavailable.' : 'Daily return data is not available yet.'}
+          </Typography>
+        ) : (
+          <TableContainer>
+            <Table size="small" aria-label={`${active.label} by date`} sx={{ '& th, & td': { px: { xs: .75, sm: 1.5 } } }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell>First open ({timezone})</TableCell>
+                  <TableCell>Return period ({timezone})</TableCell>
+                  <TableCell>Returned</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {dates.slice(0, visibleDates).map(cell => (
+                  <TableRow key={cell.firstOpenPeriod.from}>
+                    <TableCell component="th" scope="row">{periodText(cell.firstOpenPeriod)}</TableCell>
+                    <TableCell>{periodText(cell.activityPeriod)}</TableCell>
+                    <TableCell>
+                      {cell.status === 'Observed' && cell.retained !== null && cell.denominator !== null && cell.rate !== null
+                        ? `${numberText(cell.retained)} of ${numberText(cell.denominator)} (${rateText(cell.rate)})`
+                        : cell.status}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
-      </Box>
+        {dates.length > visibleDates && (
+          <Button size="small" onClick={() => setVisibleDates(visibleDates + datePageSize)} sx={{ alignSelf: 'flex-start' }}>
+            Show more dates
+          </Button>
+        )}
+      </Stack>
     </Paper>
   );
 }
