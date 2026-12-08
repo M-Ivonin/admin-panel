@@ -49,7 +49,7 @@ interface Coverage {
 
 export interface RetentionReport {
   source?: RetentionSource;
-  firebaseHistory?: (Period & { daily?: boolean; monthly?: boolean }) | null;
+  firebaseHistory?: (Period & { daily?: boolean; relative?: boolean; monthly?: boolean }) | null;
   filters: RetentionFilters;
   timezone: 'UTC' | 'UTC+03:00';
   snapshot: {

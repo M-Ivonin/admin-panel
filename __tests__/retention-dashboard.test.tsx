@@ -146,19 +146,20 @@ it('shows historical and current counts in one weekly table without source label
 });
 
 
-it('shows one short message when no exact-day cohort has a confirmed rate', () => {
+it('keeps the selections accessible when no exact-day cohort has a confirmed rate', () => {
   renderReport([cohort(9)], 'weekly', { breakdown: [{
     key: 'D1', retained: 0, denominator: 0, rate: null, status: 'Unavailable', latest: null,
     cells: [{ ...cohort(9).cells[0], status: 'Unavailable', retained: null, denominator: null, rate: null }],
   }] });
 
   const section = within(screen.getByRole('region', { name: 'Daily returns' }));
-  expect(section.getByText('Daily return data is not available yet.')).toBeVisible();
-  expect(section.queryByRole('button', { name: 'By date' })).not.toBeInTheDocument();
+  expect(section.getByText('No confirmed rates for D1, D7 or D30.')).toBeVisible();
   expect(section.queryByRole('table')).not.toBeInTheDocument();
+  fireEvent.click(section.getByRole('button', { name: 'By date' }));
+  expect(within(section.getByRole('table')).getByText('Unavailable')).toBeVisible();
 });
 
-it('summarizes D1, D7 and D30, then shows only confirmed dates on demand', () => {
+it('summarizes D1, D7 and D30 and prioritizes mature cohorts when expanding dates', () => {
   const dailyCell = (day: string, status: 'Observed' | 'Unavailable', returned: number, size: number) => ({
     ...cohort(9).cells[1], firstOpenPeriod: { from: day, to: day },
     status, retained: status === 'Observed' ? returned : null, denominator: status === 'Observed' ? size : null,
@@ -184,10 +185,44 @@ it('summarizes D1, D7 and D30, then shows only confirmed dates on demand', () =>
 
   fireEvent.click(section.getByRole('button', { name: 'By date' }));
   const dates = within(section.getByRole('table', { name: 'Next day (D1) by date' }));
-  expect(dates.getAllByRole('row')).toHaveLength(3);
-  expect(dates.getByText('2026-10-28')).toBeVisible();
-  expect(dates.queryByText('2026-10-26')).not.toBeInTheDocument();
+  const rows = dates.getAllByRole('row');
+  expect(rows).toHaveLength(4);
+  expect(within(rows[1]).getByText('2026-10-28')).toBeVisible();
+  expect(within(rows[3]).getByText('2026-10-26')).toBeVisible();
+  expect(within(rows[3]).getByText('Unavailable')).toBeVisible();
   fireEvent.mouseDown(section.getByRole('combobox', { name: 'Metric' }));
   fireEvent.click(screen.getByRole('option', { name: 'Day 7 (D7)' }));
   expect(within(section.getByRole('table', { name: 'Day 7 (D7) by date' })).getByText('2026-10-23')).toBeVisible();
+});
+
+it('shows exact-day and elapsed metrics with the selected cohort count and range', () => {
+  const settled = {
+    ...cohort(9).cells[1], firstOpenPeriod: { from: '2026-10-01', to: '2026-10-01' },
+    retained: 18, denominator: 120, rate: 15,
+  };
+  function metric(key: string, from: string, to = from) {
+    return {
+      key, retained: 18, denominator: 120, rate: 15, status: 'Observed' as const, latest: null,
+      cells: [{ ...settled, activityPeriod: { from, to } }],
+    };
+  }
+  renderReport([cohort(9)], 'weekly', { breakdown: [
+    metric('D14', '2026-10-15'),
+    metric('Within D30', '2026-10-02', '2026-10-31'),
+    metric('Elapsed W12', '2026-12-18', '2026-12-24'),
+  ] });
+
+  const section = within(screen.getByRole('region', { name: 'Daily returns' }));
+  fireEvent.click(section.getByRole('button', { name: 'By date' }));
+  for (const [label, period] of [
+    ['Day 14 (D14)', '2026-10-15'],
+    ['Returned within 30 days', '2026-10-02 to 2026-10-31'],
+    ['D78–D84', '2026-12-18 to 2026-12-24'],
+  ]) {
+    fireEvent.mouseDown(section.getByRole('combobox', { name: 'Metric' }));
+    fireEvent.click(screen.getByRole('option', { name: label }));
+    const table = within(section.getByRole('table', { name: `${label} by date` }));
+    expect(table.getByText(period)).toBeVisible();
+    expect(table.getByText('18 of 120 (15.0%)')).toBeVisible();
+  }
 });

@@ -109,6 +109,9 @@ the covered dates. Both charts and the CSV use the same displayed cohorts.
 Daily returns summarizes confirmed D1, D7, and D30 across the selected dates.
 The archive fills missing acquisitions and returns for each covered date
 together. Current tracked cohorts with coverage take precedence.
-Use By date to inspect confirmed first-open dates for each available metric.
-The latest seven dates are shown first. Calendar periods stay in the cohort
-table and its CSV.
+Use By date to inspect first-open cohorts for exact days D1, D7, D14, D30,
+D60, D90, D180 and D365, returns within 7 or 30 days, and seven-day windows
+from D1–D7 through D78–D84. Each mature cohort shows its return count, cohort
+size and percentage. The list shows the latest mature cohorts first, followed
+by dates with a status such as Pending, Unavailable or No cohort. Calendar
+periods stay in the cohort table and its CSV.

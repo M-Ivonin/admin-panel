@@ -249,10 +249,14 @@ it('backfills confirmed exact-day cohorts in Monthly, preserves tracked zero and
   const trackedWithMissingReturns = { ...calendarRow(liveWeek, nextWeek, null, null).cells[1], acquisitionCovered: true as const };
   const archived = [calendarRow(archiveWeek, liveWeek, 10, 3).cells[1], calendarRow(liveWeek, nextWeek, 200, 40).cells[1]];
   const primary = reportWith([], 'sirbro');
-  primary.firebaseHistory = { from: archiveWeek.from, to: liveWeek.to, daily: true };
-  primary.breakdown = [make('D1', [missing, tracked]), make('D7', [missing, trackedWithMissingReturns])];
+  primary.firebaseHistory = { from: archiveWeek.from, to: liveWeek.to, daily: true, relative: true };
+  primary.breakdown = [
+    make('D1', [missing, tracked]), make('D7', [missing, trackedWithMissingReturns]),
+    make('D14', [missing, tracked]), make('Within D30', [missing, trackedWithMissingReturns]),
+    make('Elapsed W2', [missing, tracked]),
+  ];
   const history = reportWith([], 'firebase');
-  history.breakdown = [make('D1', archived), make('D7', archived)];
+  history.breakdown = primary.breakdown.map(({ key }) => make(key, archived));
   const fetch = jest.mocked(adminAuthFetch);
   fetch.mockClear().mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
     .mockResolvedValueOnce({ ok: true, json: async () => history } as Response);
@@ -262,5 +266,33 @@ it('backfills confirmed exact-day cohorts in Monthly, preserves tracked zero and
   expect(report.breakdown[0].cells[1].rate).toBe(0);
   expect(report.breakdown[1]).toMatchObject({ retained: 3, denominator: 10, rate: 30 });
   expect(report.breakdown[1].cells[1]).toEqual(trackedWithMissingReturns);
+  expect(report.breakdown.filter(({ key }) => ['D14', 'Within D30', 'Elapsed W2'].includes(key))).toMatchObject([
+    { key: 'D14', retained: 3, denominator: 30, rate: 10 },
+    { key: 'Within D30', cells: [archived[0], trackedWithMissingReturns], retained: 3, denominator: 10, rate: 30 },
+    { key: 'Elapsed W2', retained: 3, denominator: 30, rate: 10 },
+  ]);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('shows a covered Firebase date without acquisitions as No cohort in the breakdown and headline', async () => {
+  const unavailable = {
+    ...calendarRow(archiveWeek, liveWeek, null, null).cells[1], offset: 7,
+    firstOpenPeriod: { from: '2026-10-26', to: '2026-10-26' },
+    activityPeriod: { from: '2026-11-02', to: '2026-11-02' },
+  };
+  const empty = { ...unavailable, status: 'No cohort' as const, denominator: 0 };
+  const primary = reportWith([], 'sirbro');
+  primary.firebaseHistory = { from: archiveWeek.from, to: liveWeek.to, relative: true };
+  const metric = { key: 'D7', denominator: 0, retained: 0, rate: null, latest: null, status: 'Unavailable' as const };
+  primary.headlines = [metric];
+  primary.breakdown = [{ ...metric, cells: [unavailable] }];
+  const archive = reportWith([], 'firebase');
+  archive.breakdown = [{ ...metric, cells: [empty], status: 'No cohort' }];
+  jest.mocked(adminAuthFetch)
+    .mockResolvedValueOnce({ ok: true, json: async () => primary } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => archive } as Response);
+
+  const { report } = await loadCalendarRetention(weeklyFilters, signal);
+  expect(report.breakdown[0]).toMatchObject({ cells: [empty], status: 'No cohort', denominator: 0, rate: null });
+  expect(report.headlines[0]).toMatchObject({ status: 'No cohort', denominator: 0, rate: null });
 });

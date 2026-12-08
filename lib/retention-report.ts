@@ -64,7 +64,8 @@ function mergeHistoricalMetrics(current: RetentionReport['breakdown'], historica
     const cells = metric.cells.map(cell => {
       if (!needsHistoricalMetricData(cell)) return cell;
       const archived = historyByPeriod.get(cell.firstOpenPeriod.from);
-      return archived?.status === 'Observed' && archived.firstOpenPeriod.to === cell.firstOpenPeriod.to ? archived : cell;
+      const confirmed = archived?.status === 'Observed' || archived?.status === 'No cohort';
+      return confirmed && archived.firstOpenPeriod.to === cell.firstOpenPeriod.to ? archived : cell;
     });
     if (cells.every((cell, i) => cell === metric.cells[i])) return metric;
     let retained = 0;
@@ -76,7 +77,12 @@ function mergeHistoricalMetrics(current: RetentionReport['breakdown'], historica
       denominator += cell.denominator ?? 0;
       latest = cell.firstOpenPeriod;
     }
-    return { ...metric, cells, retained, denominator, latest, rate: retained / denominator * 100, status: 'Observed' as const };
+    const incomplete = ['Unavailable', 'Partial', 'Pending'] as const;
+    const status: RetentionCell['status'] = denominator > 0
+      ? 'Observed'
+      : incomplete.find(candidate => cells.some(cell => cell.status === candidate)) ?? 'No cohort';
+    const rate = denominator > 0 ? retained / denominator * 100 : null;
+    return { ...metric, cells, retained, denominator, latest, rate, status };
   });
 }
 
@@ -91,7 +97,8 @@ export async function loadCalendarRetention(filters: RetentionFilters, signal: A
   const fillCalendar = (filters.granularity === 'weekly' || history.monthly) && report.cohorts.some(row =>
     intersects(row.period, history) && needsHistoricalCohort(row.cells[0]));
   const historicalMetricKeys = new Set([
-    ...(history.daily ? ['D1', 'D7', 'D30'] : []),
+    ...(history.relative ? report.breakdown.filter(({ key }) => !key.startsWith('M')).map(({ key }) => key)
+      : history.daily ? ['D1', 'D7', 'D30'] : []),
     ...(history.monthly ? ['M1', 'M2', 'M3', 'M6', 'M12'] : []),
   ]);
   const fillMetrics = report.breakdown.some(metric => historicalMetricKeys.has(metric.key) &&
@@ -113,7 +120,7 @@ export async function loadCalendarRetention(filters: RetentionFilters, signal: A
     if (!includesHistoricalCohorts && breakdown.every((metric, index) => metric === report.breakdown[index])) return { report };
     const headlines = report.headlines.map(metric => {
       const calculated = breakdown.find(item => item.key === metric.key);
-      if (!calculated || calculated.rate === null) return metric;
+      if (!calculated) return metric;
       const { retained, denominator, rate, latest, status } = calculated;
       return { ...metric, retained, denominator, rate, latest, status };
     });
