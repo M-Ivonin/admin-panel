@@ -20,10 +20,12 @@ import {
 const names: Record<string, string> = {
   'backend.health': 'Application API',
   'backend.personalization.load':
-    'Database load / Personalization health (shared probe)',
+    'Supabase Load / Personalization health (shared probe)',
   'backend.auth': 'Account access',
   'backend.auth.refresh': 'Session refresh',
   'backend.predictions.freshness': 'Prediction freshness',
+  'backend.hostinger': 'Hostinger PostgreSQL',
+  'backend.predictions.evaluation': 'V9 evaluation scheduler',
   'backend.jobs': 'Background jobs',
   'backend.queues': 'Processing queues',
   'backend.api.errors': 'API request errors',
@@ -85,6 +87,8 @@ export function MonitorCheckMap({
     'backend.jobs',
     'backend.queues',
     'backend.personalization.load',
+    'backend.hostinger',
+    'backend.predictions.evaluation',
   ]
     .map(byId)
     .filter((check): check is MonitorCheck => Boolean(check));

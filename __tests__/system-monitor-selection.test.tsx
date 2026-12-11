@@ -114,7 +114,7 @@ it('offers separate menu entries and projects each history without sharing its o
   });
   fireEvent.mouseDown(select);
   expect(
-    await screen.findByRole('option', { name: 'Database load' })
+    await screen.findByRole('option', { name: 'Supabase Load' })
   ).toBeInTheDocument();
   fireEvent.click(
     screen.getByRole('option', { name: 'Personalization health' })
@@ -138,7 +138,7 @@ it('offers separate menu entries and projects each history without sharing its o
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   );
   fireEvent.mouseDown(select);
-  fireEvent.click(await screen.findByRole('option', { name: 'Database load' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Supabase Load' }));
   expect(within(table).getByText('Pass')).toBeInTheDocument();
   expect(within(table).getByText('1.25 s/min')).toBeInTheDocument();
   expect(within(table).queryByText('Refresh errors')).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ it('offers separate menu entries and projects each history without sharing its o
     await within(table).findByRole('button', { name: 'Inspect' })
   );
   const dbDialog = await screen.findByRole('dialog', {
-    name: 'Check details · Database load',
+    name: 'Check details · Supabase Load',
   });
   expect(within(dbDialog).getByText('Pass')).toBeInTheDocument();
   await waitFor(() =>
@@ -298,6 +298,6 @@ it('uses independently persisted results when metrics alone cannot prove a never
     })
   ).toBeInTheDocument();
   expect(
-    screen.getByRole('button', { name: /Database load: Unavailable/ })
+    screen.getByRole('button', { name: /Supabase Load: Unavailable/ })
   ).toBeInTheDocument();
 });

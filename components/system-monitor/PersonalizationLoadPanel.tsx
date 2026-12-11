@@ -160,7 +160,7 @@ export function PersonalizationLoadPanel({
     return (
       <Paper
         component="section"
-        aria-label={personal ? 'Personalization health' : 'Database load'}
+        aria-label={personal ? 'Personalization health' : 'Supabase Load'}
         variant="outlined"
         sx={{
           minWidth: 0,
@@ -191,7 +191,7 @@ export function PersonalizationLoadPanel({
               aria-hidden
             />
             <Typography variant="h6" sx={{ fontSize: 17 }}>
-              {personal ? 'Personalization' : 'Database'}
+              {personal ? 'Personalization' : 'Supabase Load'}
             </Typography>
           </Stack>
           <Chip

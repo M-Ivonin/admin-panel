@@ -3,7 +3,7 @@ import { projectDetailedCheckHealth } from '@/lib/system-monitor-health';
 
 export type MonitorAspect = 'database' | 'personalization';
 export const monitorAspectNames: Record<MonitorAspect, string> = {
-  database: 'Database load',
+  database: 'Supabase Load',
   personalization: 'Personalization health',
 };
 export const aspectReasons: Record<string, string> = {

@@ -59,12 +59,14 @@ import {
 
 const checkNames: Record<string, string> = {
   'backend.health': 'Application API',
-  'backend.personalization.load': 'Database load / Personalization health (shared probe)',
+  'backend.personalization.load': 'Supabase Load / Personalization health (shared probe)',
   'n8n.health': 'n8n availability',
   'n8n.readiness': 'n8n readiness',
   'backend.auth': 'Account access',
   'backend.auth.refresh': 'Session refresh',
   'backend.predictions.freshness': 'Prediction freshness',
+  'backend.hostinger': 'Hostinger PostgreSQL',
+  'backend.predictions.evaluation': 'V9 evaluation scheduler',
   'backend.jobs': 'Background jobs',
   'backend.queues': 'Processing queues',
   'backend.api.errors': 'API request errors',
@@ -79,6 +81,13 @@ const checkNames: Record<string, string> = {
 const checkName = (id: string) => checkNames[id] ?? id;
 const incidentReasons: Record<string, string> = {
   ...aspectReasons,
+  hostinger_timeout: 'The Hostinger PostgreSQL connection or probe query timed out.',
+  hostinger_connection_failed: 'The backend could not query Hostinger PostgreSQL.',
+  evaluation_missed_intervals: 'The evaluation scheduler missed two consecutive ten-minute starts.',
+  evaluation_writer_disabled: 'The production evaluation writer is disabled.',
+  evaluation_job_failed: 'The evaluation job recorded an error.',
+  evaluation_hung: 'The evaluation cycle exceeded its running-time limit.',
+
   timeout: 'The service did not respond before the monitoring request timed out.',
   network_error: 'The monitor could not connect to the service. Its availability could not be verified.',
   slow_response: 'The service responded more slowly than expected.',
@@ -779,7 +788,7 @@ export function SystemMonitorDashboard() {
                         {selectedIncident.resolution === 'superseded' ? 'Replaced by separate monitoring' : selectedIncident.kind === 'coverage' ? 'Monitoring unavailable' : 'Service check failed'}
                       </Typography>
                       <Typography variant="body2">
-                        {selectedIncident.resolution === 'superseded' ? 'The combined incident was replaced by separate Database load and Personalization health monitoring. This does not confirm recovery.' : incidentReasons[selectedIncident.reason] ?? 'The monitor recorded an issue with this check. See technical details for the recorded reason.'}
+                        {selectedIncident.resolution === 'superseded' ? 'The combined incident was replaced by separate Supabase Load and Personalization health monitoring. This does not confirm recovery.' : incidentReasons[selectedIncident.reason] ?? 'The monitor recorded an issue with this check. See technical details for the recorded reason.'}
                       </Typography>
                       {selectedIncident.kind === 'coverage' && (
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
