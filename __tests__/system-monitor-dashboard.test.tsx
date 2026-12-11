@@ -1033,7 +1033,7 @@ it('shows personalization SQL load and overdue portraits without treating HTTP l
   });
   render(<SystemMonitorDashboard />);
   const panel = await screen.findByRole('region', {
-    name: 'Database load',
+    name: 'Supabase Load',
   });
   expect(within(panel).getByLabelText('1.25 s/min')).toBeInTheDocument();
   expect(
@@ -1076,7 +1076,7 @@ it('shows a completed idle baseline without claiming it is still learning', asyn
   });
   render(<SystemMonitorDashboard />);
   const panel = await screen.findByRole('region', {
-    name: 'Database load',
+    name: 'Supabase Load',
   });
   expect(
     within(panel).getByText(/Database baseline ready/)
@@ -1122,7 +1122,7 @@ it('labels partial measurements as a lower bound and does not call measurement f
   });
   render(<SystemMonitorDashboard />);
   const panel = await screen.findByRole('region', {
-    name: 'Database load',
+    name: 'Supabase Load',
   });
   expect(
     within(panel).getByText(/Partial measurement.*lower bounds/i)
@@ -1175,7 +1175,7 @@ it('keeps the last complete time visible during measurement outages and labels f
   });
   render(<SystemMonitorDashboard />);
   const panel = await screen.findByRole('region', {
-    name: 'Database load',
+    name: 'Supabase Load',
   });
   expect(
     within(panel).getByText(/Database measurement is unavailable/)
@@ -1244,7 +1244,7 @@ it('separates whole-database SQL rates from observed personalization work', asyn
   });
   render(<SystemMonitorDashboard />);
   const panel = await screen.findByRole('region', {
-    name: 'Database load',
+    name: 'Supabase Load',
   });
   expect(within(panel).getByLabelText('1.25 s/min')).toBeInTheDocument();
   expect(within(panel).getByText('≈ 36 queries/s')).toBeInTheDocument();
@@ -1292,7 +1292,7 @@ it('does not label old feature-scoped history as current database SQL measuremen
   });
   render(<SystemMonitorDashboard />);
   const panel = await screen.findByRole('region', {
-    name: 'Database load',
+    name: 'Supabase Load',
   });
   expect(within(panel).queryByText('100 s/min')).not.toBeInTheDocument();
   expect(
@@ -1457,7 +1457,7 @@ it.each([
     });
     render(<SystemMonitorDashboard />);
     const database = await screen.findByRole('region', {
-      name: 'Database load',
+      name: 'Supabase Load',
     });
     const personal = screen.getByRole('region', {
       name: 'Personalization health',
@@ -1485,7 +1485,7 @@ it.each([
     expect(
       within(backend).getByRole('button', {
         name: new RegExp(
-          `Database load: ${dbStatus === 'warn' && scenario === 'baseline learning' ? 'Learning baseline' : labels[dbStatus]}`
+          `Supabase Load: ${dbStatus === 'warn' && scenario === 'baseline learning' ? 'Learning baseline' : labels[dbStatus]}`
         ),
       })
     ).toBeInTheDocument();
@@ -1511,7 +1511,7 @@ it.each([
   }
 );
 
-it('shows the SQL totals for the Database load point selected on the chart', async () => {
+it('shows the SQL totals for the Supabase Load point selected on the chart', async () => {
   const now = Date.now();
   const sample = (runId: string, minutesAgo: number, sqlMs: number): MonitorRun => {
     const at = now - minutesAgo * 60_000;
@@ -1566,7 +1566,7 @@ it('shows the SQL totals for the Database load point selected on the chart', asy
     items: [latest, spike], total: 2, offset: 0, limit: 100, buckets: [],
   });
   render(<SystemMonitorDashboard />);
-  const panel = within(await screen.findByRole('region', { name: 'Database load' }));
+  const panel = within(await screen.findByRole('region', { name: 'Supabase Load' }));
   const table = within(await panel.findByRole('table', { name: 'Top SQL for interval' }));
   expect(table.getByText('123456789')).toBeInTheDocument();
   const point = panel.getByRole('button', { name: /Show top SQL for .*6\.4 s\/min/ });

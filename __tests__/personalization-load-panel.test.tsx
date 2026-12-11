@@ -96,7 +96,7 @@ it('shows personalization first, key figures, and a real history chart in each c
   const personal = screen.getByRole('region', {
     name: 'Personalization health',
   });
-  const database = screen.getByRole('region', { name: 'Database load' });
+  const database = screen.getByRole('region', { name: 'Supabase Load' });
   expect(
     personal.compareDocumentPosition(database) &
       Node.DOCUMENT_POSITION_FOLLOWING
@@ -108,7 +108,7 @@ it('shows personalization first, key figures, and a real history chart in each c
     await within(personal).findByRole('img', { name: /profile activity/i })
   ).toBeInTheDocument();
   expect(
-    await within(database).findByRole('img', { name: /database sql/i })
+    await within(database).findByRole('group', { name: /database sql/i })
   ).toBeInTheDocument();
   expect(screen.queryByText(/SQL counters cover/)).not.toBeInTheDocument();
   fireEvent.click(
