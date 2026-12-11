@@ -1511,7 +1511,7 @@ it.each([
   }
 );
 
-it('shows the SQL totals for the Database load point selected on the chart', async () => {
+it('shows the SQL totals for the Supabase Load point selected on the chart', async () => {
   const now = Date.now();
   const sample = (runId: string, minutesAgo: number, sqlMs: number): MonitorRun => {
     const at = now - minutesAgo * 60_000;
@@ -1566,7 +1566,7 @@ it('shows the SQL totals for the Database load point selected on the chart', asy
     items: [latest, spike], total: 2, offset: 0, limit: 100, buckets: [],
   });
   render(<SystemMonitorDashboard />);
-  const panel = within(await screen.findByRole('region', { name: 'Database load' }));
+  const panel = within(await screen.findByRole('region', { name: 'Supabase Load' }));
   const table = within(await panel.findByRole('table', { name: 'Top SQL for interval' }));
   expect(table.getByText('123456789')).toBeInTheDocument();
   const point = panel.getByRole('button', { name: /Show top SQL for .*6\.4 s\/min/ });
