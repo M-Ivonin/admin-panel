@@ -1,3 +1,5 @@
+import { getAdminAppConfig } from '@/modules/config/runtime';
+import { buildApiUrl } from '@/modules/http/shared';
 import { adminAuthFetch } from '@/modules/http/admin-auth-client';
 
 export type PredictionEvaluationStatus =
@@ -169,7 +171,7 @@ export interface PredictionEvaluationFilters {
 export async function getPredictionEvaluationGroups(
   params: PredictionEvaluationFilters = {},
 ): Promise<PaginatedPredictionEvaluationGroupsResponse> {
-  return fetchPredictionEvaluations(params, false);
+  return (await fetchPredictionEvaluations(params, 'page')).json();
 }
 
 export interface PredictionEvaluationExport {
@@ -181,13 +183,34 @@ export interface PredictionEvaluationExport {
   rows: Array<PredictionEvaluationItem & { predictionVersionId: string | null; leagueId: number | null; engineVersion: string | null; configVersion: string | null }>;
 }
 
-export async function exportPredictionEvaluations(params: PredictionEvaluationFilters = {}): Promise<PredictionEvaluationExport> {
-  return fetchPredictionEvaluations(params, true);
+export async function exportPredictionEvaluations(params: PredictionEvaluationFilters = {}) {
+  const response = await fetchPredictionEvaluations(params, 'export');
+  if (!response.body) throw new Error('The download stream is unavailable.');
+  return response.body;
 }
 
-async function fetchPredictionEvaluations(params: PredictionEvaluationFilters, exporting: false): Promise<PaginatedPredictionEvaluationGroupsResponse>;
-async function fetchPredictionEvaluations(params: PredictionEvaluationFilters, exporting: true): Promise<PredictionEvaluationExport>;
-async function fetchPredictionEvaluations(params: PredictionEvaluationFilters, exporting: boolean): Promise<PaginatedPredictionEvaluationGroupsResponse | PredictionEvaluationExport> {
+export async function downloadWithTicket(params: PredictionEvaluationFilters) {
+  const response = await fetchPredictionEvaluations(params, 'export-ticket');
+  const { ticket } = await response.json();
+  if (typeof ticket !== 'string' || !/^[0-9a-f]{64}$/.test(ticket)) throw new Error('Invalid download ticket.');
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = buildApiUrl(getAdminAppConfig().apiBaseUrl, '/match-predictions/admin/evaluations/download');
+  const field = document.createElement('input');
+  field.type = 'hidden';
+  field.name = 'ticket';
+  field.value = ticket;
+  form.appendChild(field);
+  document.body.appendChild(form);
+  try {
+    form.submit();
+  } finally {
+    form.remove();
+  }
+}
+
+async function fetchPredictionEvaluations(params: PredictionEvaluationFilters, operation: 'page' | 'export' | 'export-ticket') {
+  const exporting = operation !== 'page';
   const searchParams = new URLSearchParams();
 
   if (params.flowType) searchParams.set('flowType', params.flowType);
@@ -219,8 +242,8 @@ async function fetchPredictionEvaluations(params: PredictionEvaluationFilters, e
 
   const queryString = searchParams.toString();
   const response = await adminAuthFetch({
-    path: `/match-predictions/admin/evaluations${exporting ? '/export' : ''}${queryString ? `?${queryString}` : ''}`,
-    method: 'GET',
+    path: `/match-predictions/admin/evaluations${exporting ? `/${operation}` : ''}${queryString ? `?${queryString}` : ''}`,
+    method: operation === 'export-ticket' ? 'POST' : 'GET',
   });
 
   if (!response.ok) {
@@ -235,5 +258,5 @@ async function fetchPredictionEvaluations(params: PredictionEvaluationFilters, e
     );
   }
 
-  return response.json();
+  return response;
 }

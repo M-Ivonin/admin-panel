@@ -34,7 +34,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import {
   FixtureEvaluationGroup,
   getPredictionEvaluationGroups,
-  exportPredictionEvaluations,
+  exportPredictionEvaluations, downloadWithTicket,
   PredictionEvaluationFilters,
   PredictionEvaluationFlowType,
   PredictionEvaluationItem,
@@ -686,20 +686,29 @@ export default function PredictionEvaluationsPage() {
   async function handleDownload() {
     setIsExporting(true);
     setExportError(null);
-    let url: string | undefined;
     try {
-      const result = await exportPredictionEvaluations(filters);
-      url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `prediction-evaluations-${result.calculatedAt.replace(/[:.]/g, '-')}.json`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
+      const picker = (window as Window & {
+        showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+      }).showSaveFilePicker;
+      if (!picker) {
+        await downloadWithTicket(filters);
+        return;
+      }
+      const handle = await picker.call(window, {
+        suggestedName: `prediction-evaluations-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
+      });
+      const writable = await handle.createWritable();
+      try {
+        const stream = await exportPredictionEvaluations(filters);
+        await stream.pipeTo(writable);
+      } catch (error) {
+        await writable.abort().catch(() => undefined);
+        throw error;
+      }
     } catch (downloadError) {
+      if (downloadError instanceof DOMException && downloadError.name === 'AbortError') return;
       setExportError(downloadError instanceof Error ? downloadError.message : 'Failed to download prediction evaluations');
     } finally {
-      if (url) URL.revokeObjectURL(url);
       setIsExporting(false);
     }
   }
@@ -1183,6 +1192,11 @@ export default function PredictionEvaluationsPage() {
             </Box>
           </Paper>
 
+          {flowType === 'ON_DEMAND' && publicationStatus === 'published' && (
+            <Alert severity="info" sx={{ mb: 3 }}>
+              On-demand predictions are private. Set Publication to All or Unpublished to include them.
+            </Alert>
+          )}
           {!isLoading && !error && summary.v9 && <V9Summary summary={summary.v9} scopeLabel={summaryScopeLabel} />}
           <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
             Predictions by match

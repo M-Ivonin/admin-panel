@@ -19,7 +19,7 @@ jest.mock('next/link', () => ({
 
 jest.mock('@/lib/api/prediction-evaluations', () => ({
   getPredictionEvaluationGroups: jest.fn(),
-  exportPredictionEvaluations: jest.fn(),
+  exportPredictionEvaluations: jest.fn(), downloadWithTicket: jest.fn(),
 }));
 
 const publicMetrics = { predictionCount: 2, fixtureCount: 1, evaluated: 1, correct: 1, accuracy: 100, averageOdds: 1.95, pending: 1, notFound: 0, unsupported: 0, failed: 0 };
@@ -133,6 +133,7 @@ describe('PredictionEvaluationsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Generation' }));
     fireEvent.click(await screen.findByRole('option', { name: 'On demand' }));
+    expect(await screen.findByText(/On-demand predictions are private/)).toBeTruthy();
     await waitFor(() => expect(getPredictionEvaluationGroups).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, flowType: 'ON_DEMAND', publicationStatus: 'published', predictionScope: 'top_picks' })));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Generation' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Pre-made' }));
@@ -163,31 +164,20 @@ describe('PredictionEvaluationsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download JSON' }).hasAttribute('disabled')).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Download JSON' }));
-    expect(exportPredictionEvaluations).toHaveBeenCalledWith(expect.objectContaining({ flowType: 'all', sourceTypes: ['published_prediction'], predictionScope: 'top_picks', publicationStatus: 'published' }));
+    await waitFor(() => expect(exportPredictionEvaluations).toHaveBeenCalledWith(expect.objectContaining({ flowType: 'all', sourceTypes: ['published_prediction'], predictionScope: 'top_picks', publicationStatus: 'published' })));
     expect((exportPredictionEvaluations as jest.Mock).mock.calls[0][0]).not.toHaveProperty('page');
     expect(screen.getByRole('button', { name: 'Downloading JSON…' }).hasAttribute('disabled')).toBe(true);
     await act(async () => rejectExport(new Error('Export limit exceeded')));
     expect(await screen.findByText('Export limit exceeded')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download JSON' }).hasAttribute('disabled')).toBe(false);
   });
-  it('saves backend JSON preserving its precision and complete rows', async () => {
-    const result = { schemaVersion: 1, calculatedAt: '2026-10-07T01:02:03.000Z', summary: { roiPercent: 6.8123456789 }, rows: [{ profitUnits: 0.1234567890123 }, { profitUnits: null }] };
-    (exportPredictionEvaluations as jest.Mock).mockResolvedValueOnce(result);
-    const createUrl = jest.fn().mockReturnValue('blob:roi');
-    const revokeUrl = jest.fn();
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createUrl });
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeUrl });
-    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  it('pipes the original server stream to the selected file', async () => {
+    const pipeTo = jest.fn().mockResolvedValue(undefined);
+    (exportPredictionEvaluations as jest.Mock).mockResolvedValueOnce({ pipeTo });
     render(<PredictionEvaluationsPage />);
     await screen.findByText('Alpha FC vs Beta FC');
     fireEvent.click(screen.getByRole('button', { name: 'Download JSON' }));
-    await waitFor(() => expect(createUrl).toHaveBeenCalled());
-    const blob = createUrl.mock.calls[0][0] as Blob;
-    const contents = await new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blob); });
-    expect(JSON.parse(contents)).toEqual(result);
-    expect(click).toHaveBeenCalledTimes(1);
-    expect(revokeUrl).toHaveBeenCalledWith('blob:roi');
-    click.mockRestore();
+    await waitFor(() => expect(pipeTo).toHaveBeenCalledWith(writable));
   });
   it('opens published Top Picks by default with no modified filters', async () => {
     render(<PredictionEvaluationsPage />);
@@ -261,7 +251,11 @@ describe('PredictionEvaluationsPage', () => {
   });
   let dateNowSpy: jest.SpyInstance<number, []>;
 
+  const writable = { abort: jest.fn().mockResolvedValue(undefined) };
   beforeEach(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', { configurable: true,
+      value: async () => ({ createWritable: async () => writable }),
+    });
     dateNowSpy = jest
       .spyOn(Date, 'now')
       .mockReturnValue(new Date('2026-04-09T12:34:45.678Z').getTime());

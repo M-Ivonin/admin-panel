@@ -79,8 +79,8 @@ describe('getPredictionEvaluationGroups', () => {
   });
 
   it('exports the complete filtered selection without pagination', async () => {
-    const exportData = { schemaVersion: 1, calculatedAt: '2026-10-07T00:00:00Z', rows: [] };
-    (adminAuthFetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => exportData });
+    const exportData = { pipeTo: jest.fn() };
+    (adminAuthFetch as jest.Mock).mockResolvedValue({ ok: true, body: exportData, json: async () => { throw Error("Buffered export"); } });
     await expect(exportPredictionEvaluations({ page: 3, limit: 10, flowType: 'ON_DEMAND', predictionScope: 'top_picks', publicationStatus: 'unpublished', statuses: ['evaluated'], sortBy: 'fixture_time', sortOrder: 'asc' })).resolves.toEqual(exportData);
     expect(adminAuthFetch).toHaveBeenLastCalledWith({ path: '/match-predictions/admin/evaluations/export?flowType=ON_DEMAND&predictionScope=top_picks&publicationStatus=unpublished&sortBy=fixture_time&sortOrder=asc&statuses=evaluated', method: 'GET' });
   });

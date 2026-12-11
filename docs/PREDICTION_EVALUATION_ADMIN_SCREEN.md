@@ -108,14 +108,14 @@ sorting and `createdAt` use source `created_at`; `publishedAt` is separate.
 
 ## V9 Selection And Response
 
-With `predictionScope` or `publicationStatus` supplied (as this page always does), the backend selects
+With any of `predictionScope`, `flowType` or `publicationStatus` supplied (as this page always does), the backend selects
 all generated V9 source predictions, including unpublished/internal/shadow and
 on-demand records. Each stable prediction ID counts once, using its latest
 version created strictly before kickoff (created_at, revision and version ID
 descending). Publication, currentness, withdrawal and visibility do not gate
 canonical ranking. Ranking precedes publication, value/EV and evaluation/status/market/odds filters.
 
-Calls without either filter retain the historical public pre-match selection
+Calls without any of those three filters retain the historical public pre-match selection
 for compatibility; mobile/public recommendation admission is unchanged.
 
 The optional `summary.v9` contains `predictionCount`, `fixtureCount`, `evaluated`,
@@ -149,9 +149,9 @@ Scope is evaluated on the latest generated version created before kickoff per pr
 
 ## Publication filter
 
-Publication is independent of the All predictions / Top Picks / Other predictions assessment. The default is Published. Published selects the canonical generated version only when it is a historical public PREMADE publication before kickoff: published_at is not in the future, both public-output flags are true, and full_analysis.visibility is PUBLIC. Unpublished is the complete complement, including missing publication facts, INTERNAL, INTERNAL_SHADOW and on-demand assessments.
+Publication is independent of the All predictions / Top Picks / Other predictions assessment. The default is Published. Published selects the canonical generated version only when it is a historical public PREMADE publication created before kickoff with `was_public=true`. Unpublished is the complete complement, including missing publication facts, INTERNAL, INTERNAL_SHADOW and on-demand assessments.
 
-Select the latest generated version before kickoff first, then intersect publication and assessment filters. An older published revision must not replace a newer unpublished version. This filter evaluates the selected version, not whether any older version of the recommendation was ever published. Calls without both filters keep historical-public selection for compatibility. Publication filtering applies to V9 rows; legacy sources retain their existing behavior.
+Select the latest generated version before kickoff first, then intersect publication and assessment filters. An older published revision must not replace a newer unpublished version. This filter evaluates the selected version, not whether any older version of the recommendation was ever published. Calls without scope, publication and generation selectors keep historical-public selection for compatibility. Publication filtering applies to V9 rows; legacy sources retain their existing behavior.
 
 Summary, market/odds breakdowns, fixture grouping and pagination use the same filtered scope. The summary identifies a selected publication filter, changing it resets pagination and expanded fixtures, and Reset filters restores Top Picks and Published.
 
@@ -178,15 +178,14 @@ push. Void, invalid/missing odds, technical states and unverifiable historical
 settlements are excluded with a reason; unpublished status alone does not
 exclude a recommendation. Existing outcome/accuracy columns remain independent.
 
-Download JSON calls admin-only `GET /match-predictions/admin/evaluations/export`
+Where the browser provides a file picker, Download JSON calls admin-only `GET /match-predictions/admin/evaluations/export`
 with exactly the current selection and sorting filters, omitting page and limit.
-It uses the same authenticated HTTP client as the list. Loading disables repeat
-downloads; an export failure is shown separately from list errors. The downloaded
+The picker opens during the click. The authenticated response pipes directly to the file. A failed stream aborts the write. Other browsers obtain a single-use ticket for the same filters from authenticated POST `/export-ticket` and submit it in the body of a native POST to `/download` under the same route. The ticket expires after 30 seconds. Both requests must reach the same API process. The browser handles completion and failure after the form submission. The downloaded
 JSON is the complete backend snapshot, preserving numeric precision and excluded
 rows. It includes `schemaVersion:1`, UTC `calculatedAt`, normalized `filters`,
 `staking:{stakeUnits:1,oddsSource:'prediction_version.reference_odds'}`, summary,
 and flat version-aware rows. The UI does not walk pages or reconstruct totals.
-The backend rejects an oversized export explicitly rather than truncating it.
+V9 downloads use a server cursor without a row or byte cap. The backend limits concurrent exports. The Published and On-demand combination shows an explanation and suggests All or Unpublished.
 
 All summary, breakdown, fixture and detail tables retain horizontal scrolling
 on narrow screens. UI runtime visual proof is required separately from Jest,
