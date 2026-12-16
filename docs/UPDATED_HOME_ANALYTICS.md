@@ -45,6 +45,11 @@ Historical Overview dates should be opened through the metric/report link so the
 same date and cutoff are used. Chart points are daily rates, not a seven-day
 headline aggregate. Valid ranges are limited to 90 days.
 
+Overview uses `view=overview` for the six headline metrics over the weekly
+range and `view=overview-trend` for the five funnel metrics on each daily
+chart point. Each day can fail independently, leaving a gap for that date.
+The detailed report uses the default full response.
+
 ## Statistical display rules
 
 Verification latency P50, P95 and the primary value are displayed in seconds;
