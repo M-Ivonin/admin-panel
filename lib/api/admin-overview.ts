@@ -131,12 +131,12 @@ export function overviewRequests(
     homeAnalytics: async () => {
       const [week, ...daily] = await Promise.allSettled([
         get<UpdatedHomeAnalyticsResponse>(
-          `/updated-home-analytics/admin/dashboards?${query({ from: range.weekFrom, to: range.to })}`,
+          `/updated-home-analytics/admin/dashboards?${query({ from: range.weekFrom, to: range.to, view: 'overview' })}`,
           signal
         ),
         ...range.days.map((day) =>
           get<UpdatedHomeAnalyticsResponse>(
-            `/updated-home-analytics/admin/dashboards?${query({ from: `${day}T00:00:00.000Z`, to: day === date ? range.to : `${day}T23:59:59.999Z` })}`,
+            `/updated-home-analytics/admin/dashboards?${query({ from: `${day}T00:00:00.000Z`, to: day === date ? range.to : `${day}T23:59:59.999Z`, view: 'overview-trend' })}`,
             signal
           )
         ),

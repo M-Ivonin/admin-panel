@@ -582,8 +582,19 @@ it('adds six Home Analytics metrics after existing widgets using whole-funnel co
     .mock.calls.map(([input]) => new URL(String(input), 'http://localhost'))
     .filter((url) => url.pathname.includes('/updated-home-analytics/'));
   expect(calls).toHaveLength(16);
+  expect(calls.filter((url) => url.searchParams.get('view') === 'overview-trend')).toHaveLength(14);
+  expect(calls.filter((url) => url.searchParams.get('view') === 'overview')).toHaveLength(2);
   expect(calls[15].searchParams.get('from')).toBe(`${days[5]}T00:00:00.000Z`);
   expect(calls[15].searchParams.get('to')).toBe(`${days[5]}T23:59:59.999Z`);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await settled();
+  const refreshed = jest
+    .mocked(global.fetch)
+    .mock.calls.map(([input]) => new URL(String(input), 'http://localhost'))
+    .filter((url) => url.pathname.includes('/updated-home-analytics/'))
+    .slice(16);
+  expect(refreshed.map(String)).toEqual(calls.slice(8).map(String));
 });
 
 it('preserves zero conversion and missing cohorts without inventing retention or averages', async () => {
