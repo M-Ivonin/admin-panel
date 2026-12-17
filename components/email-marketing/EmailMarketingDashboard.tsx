@@ -1526,14 +1526,14 @@ function Editor(props: EditorProps) {
                   >
                     {predictions.map((prediction) => (
                       <MenuItem
-                        key={`${prediction.id}:${prediction.analysisVersion}`}
-                        value={`${prediction.id}:${prediction.analysisVersion}`}
+                        key={`${prediction.id}:${prediction.predictionVersionId ?? prediction.analysisVersion}`}
+                        value={`${prediction.id}:${prediction.predictionVersionId ?? prediction.analysisVersion}`}
                       >
                         {prediction.teamsNames ?? prediction.id}
                         {prediction.fixtureTime
                           ? ` · ${formatPredictionKickoff(prediction.fixtureTime)}`
                           : ''}{' '}
-                        · analysis v{prediction.analysisVersion}
+                        · analysis v{prediction.revision ?? prediction.analysisVersion}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -2079,8 +2079,12 @@ function fromPublication(publication: EmailPublication): EditorDraft {
   const typeData = publication.typeData;
   const predictionId =
     typeof typeData.predictionId === 'string' ? typeData.predictionId : '';
-  const analysisVersion =
-    typeof typeData.analysisVersion === 'number' ? typeData.analysisVersion : 0;
+  const predictionVersion =
+    typeof typeData.predictionVersionId === 'string'
+      ? typeData.predictionVersionId
+      : typeof typeData.analysisVersion === 'number'
+        ? String(typeData.analysisVersion)
+        : '';
   const cta = record(typeData.cta);
   return {
     ...base,
@@ -2094,7 +2098,7 @@ function fromPublication(publication: EmailPublication): EditorDraft {
       publication.definition.requireMinimumHealthSample !== false,
     audience: publication.definition.audience,
     contentByLocale: publication.definition.contentByLocale,
-    predictionKey: predictionId ? `${predictionId}:${analysisVersion}` : '',
+    predictionKey: predictionId && predictionVersion ? `${predictionId}:${predictionVersion}` : '',
     productCtaEnabled: Boolean(cta),
     productCtaUrl: typeof cta?.url === 'string' ? cta.url : '',
     productCtaLabels: localized(record(cta?.labelByLocale)),
@@ -2104,6 +2108,17 @@ function fromPublication(publication: EmailPublication): EditorDraft {
     materialTermsByLocale: localized(record(typeData.materialTermsByLocale)),
     offerExpiresAt: toLocalDateTime(stringValue(typeData.offerExpiresAt)),
   };
+}
+
+function parsePredictionReference(key: string): NonNullable<EmailPublicationInput['prediction']> {
+  const [predictionId, version, extra] = key.split(':');
+  if (predictionId && version && extra === undefined) {
+    if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(version))
+      return { predictionId, predictionVersionId: version };
+    if (/^[1-9]\d*$/.test(version) && Number.isSafeInteger(Number(version)))
+      return { predictionId, analysisVersion: Number(version) };
+  }
+  throw new Error('Select an exact prediction and analysis version.');
 }
 
 function toInput(
@@ -2166,10 +2181,7 @@ function toInput(
     contentByLocale: draft.contentByLocale,
   };
   if (draft.topic === 'sirbro_predictions') {
-    const [predictionId, version] = draft.predictionKey.split(':');
-    if (!predictionId || !Number.isInteger(Number(version)))
-      throw new Error('Select an exact prediction and analysis version.');
-    input.prediction = { predictionId, analysisVersion: Number(version) };
+    input.prediction = parsePredictionReference(draft.predictionKey);
   }
   if (draft.topic === 'sirbro_product_updates') {
     input.productUpdate = draft.productCtaEnabled
@@ -2219,9 +2231,7 @@ function toInput(
     };
   }
   if (draft.topic === 'sirbro_predictions_with_partner_offer') {
-    const [predictionId, version] = draft.predictionKey.split(':');
-    if (!predictionId || !Number.isInteger(Number(version)))
-      throw new Error('Select an exact prediction and analysis version.');
+    const prediction = parsePredictionReference(draft.predictionKey);
     const partner = partners.find(
       (item) => item.id === draft.partnerMarketConfigId
     );
@@ -2239,8 +2249,7 @@ function toInput(
         'Complete partner offer copy, material terms, and expiry are required.'
       );
     input.sponsoredPrediction = {
-      predictionId,
-      analysisVersion: Number(version),
+      ...prediction,
       partnerMarketConfigId: partner.id,
       offerHeadlineByLocale: trimLocalized(draft.offerHeadlineByLocale),
       offerBodyByLocale: trimLocalized(draft.offerBodyByLocale),

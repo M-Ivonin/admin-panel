@@ -37,6 +37,10 @@ export interface ProductUpdateCta {
   url: string;
 }
 
+type PublicationPredictionReference =
+  | { predictionId: string; predictionVersionId: string; analysisVersion?: never }
+  | { predictionId: string; predictionVersionId?: never; analysisVersion: number };
+
 export interface EmailPublicationInput {
   name: string;
   topic: EmailPublicationTopic;
@@ -46,7 +50,7 @@ export interface EmailPublicationInput {
   frequencyCapHours: number;
   requireMinimumHealthSample?: boolean;
   contentByLocale: EmailContentByLocale;
-  prediction?: { predictionId: string; analysisVersion: number };
+  prediction?: PublicationPredictionReference;
   productUpdate?: { cta?: ProductUpdateCta };
   partnerOffer?: {
     partnerMarketConfigId: string;
@@ -57,9 +61,7 @@ export interface EmailPublicationInput {
     countryCode: string;
     regionCode?: string;
   };
-  sponsoredPrediction?: {
-    predictionId: string;
-    analysisVersion: number;
+  sponsoredPrediction?: PublicationPredictionReference & {
     partnerMarketConfigId: string;
     offerHeadlineByLocale: LocalizedString;
     offerBodyByLocale: LocalizedString;
@@ -317,7 +319,9 @@ export interface EmailPublicationMutationResult {
 
 export interface PredictionReference {
   id: string;
-  analysisVersion: number;
+  predictionVersionId?: string;
+  revision?: number;
+  analysisVersion?: number;
   predictionStatus: string;
   teamsNames?: string;
   leagueName?: string;

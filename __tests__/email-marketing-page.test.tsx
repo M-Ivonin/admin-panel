@@ -371,7 +371,8 @@ function repository(): jest.Mocked<EmailMarketingRepository> {
     listPredictionReferences: jest.fn().mockResolvedValue([
       {
         id: 'prediction-1',
-        analysisVersion: 4,
+        predictionVersionId: '44444444-4444-4444-8444-444444444444',
+        revision: 4,
         predictionStatus: 'published',
         teamsNames: 'A - B',
         fixtureTime: '2026-09-06T18:30:00.000Z',
@@ -1344,7 +1345,7 @@ describe('EmailMarketingDashboard workflow', () => {
     expect(first[0]).toEqual(
       expect.objectContaining({
         topic: 'sirbro_predictions',
-        prediction: { predictionId: 'prediction-1', analysisVersion: 4 },
+        prediction: { predictionId: 'prediction-1', predictionVersionId: '44444444-4444-4444-8444-444444444444' },
       })
     );
     expect(first[0]).not.toHaveProperty('productUpdate');
