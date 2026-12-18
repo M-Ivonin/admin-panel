@@ -7,8 +7,25 @@ export const LIVE_PREDICTION_EVENT_LABELS: Readonly<Record<string, string>> = {
   live_predictions_odds_outcome_selected: 'Chart outcome selected',
 };
 
+export const MATCHDAY_EVENT_LABELS: Readonly<Record<string, string>> = {
+  matchday_home_exposed: 'Matchday card seen',
+  matchday_setup_started: 'Matchday setup opened',
+  matchday_selection_saved: 'Matchday selection saved',
+  matchday_screen_opened: 'Matchday opened',
+  matchday_recap_opened: 'Matchday recap opened',
+  matchday_briefing_requested: 'Matchday briefing requested',
+  matchday_briefing_finished: 'Matchday briefing finished',
+  matchday_text_question_sent: 'Matchday text question sent',
+  matchday_voice_opened: 'Matchday voice recorder opened',
+  matchday_voice_recording_started: 'Matchday recording started',
+  matchday_voice_question_sent: 'Matchday voice question sent',
+  matchday_voice_answer_received: 'Matchday voice answer received',
+  matchday_voice_listen_requested: 'Matchday AI audio requested',
+};
+
 const EVENT_LABELS: Record<string, string> = {
   ...LIVE_PREDICTION_EVENT_LABELS,
+  ...MATCHDAY_EVENT_LABELS,
   for_you_feed_opened: 'For You feed opened',
   home_banner_clicked: 'Home banner clicked',
   subscription_paywall_opened: 'Subscription paywall opened',

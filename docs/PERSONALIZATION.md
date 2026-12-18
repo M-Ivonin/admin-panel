@@ -19,6 +19,13 @@ The Live Predictions block shows recorded activity by action and distinct
 verified matches for the selected period. The timeline uses the same event
 names as App Events. Firebase copies do not contribute to those views.
 
+Matchday Home exposure, screen entry, setup, saves, briefing and recap actions
+appear in Product functions and checkout. Chat activity includes text questions,
+voice recorder opens, recording starts, voice questions, voice answers and AI
+audio requests. The existing Activity timeline and App Events category use the
+same action labels. Counts describe the selected 7- or 30-day window. Existing
+saved portraits receive these metrics when the background job recalculates the projection.
+
 Saved decisions reads the latest 20 evaluations for that account independently of
 portrait readiness, loading or read failure. Its own API determines empty,
 restricted and error states. The Personalization history report uses a compact

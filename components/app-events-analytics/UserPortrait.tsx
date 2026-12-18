@@ -29,7 +29,10 @@ import type {
 } from '@/lib/api/user-portrait';
 import { useUserPortrait } from './useUserPortrait';
 import { PortraitDecisionHistory } from './PortraitDecisionHistory';
-import { LIVE_PREDICTION_EVENT_LABELS } from '@/lib/app-events-labels';
+import {
+  LIVE_PREDICTION_EVENT_LABELS,
+  MATCHDAY_EVENT_LABELS,
+} from '@/lib/app-events-labels';
 
 const number = (value: number | null) =>
   value === null ? 'Unknown' : value.toLocaleString('en-US');
@@ -176,7 +179,11 @@ export function UserPortrait({ userId }: { userId: string }) {
                     ([key, value]) => (
                       <Metric
                         key={key}
-                        title={functionLabels[key] ?? label(key)}
+                        title={
+                          functionLabels[key] ??
+                          MATCHDAY_EVENT_LABELS[key] ??
+                          label(key)
+                        }
                         value={number(value)}
                       />
                     )
@@ -185,7 +192,7 @@ export function UserPortrait({ userId }: { userId: string }) {
               </Section>
               <Section
                 title="Chat activity"
-                subtitle="Request statuses use request creation time; completion timestamps and failed public/private send attempts are not recorded. No conversation content is included."
+                subtitle="AI request statuses use request creation time. Matchday events use their recorded interaction time. Failed public/private sends are not recorded. No conversation content is included."
               >
                 <Box
                   sx={{
@@ -198,7 +205,9 @@ export function UserPortrait({ userId }: { userId: string }) {
                     ([key, value]) => (
                       <Metric
                         key={key}
-                        title={chatLabels[key] ?? key}
+                        title={
+                          chatLabels[key] ?? MATCHDAY_EVENT_LABELS[key] ?? key
+                        }
                         value={number(value)}
                       />
                     )
@@ -753,6 +762,10 @@ function Heatmap({ value }: { value: PortraitWindow }) {
   );
 }
 function TimelineRow({ event }: { event: PortraitTimelineFact }) {
+  const matchdayLabel =
+    event.name === 'matchday_interaction'
+      ? MATCHDAY_EVENT_LABELS[`matchday_${event.refs.matchdayAction}`]
+      : undefined;
   return (
     <Box sx={{ borderBottom: 1, borderColor: 'divider', pb: 1.5 }}>
       <Stack
@@ -761,7 +774,9 @@ function TimelineRow({ event }: { event: PortraitTimelineFact }) {
         justifyContent="space-between"
       >
         <Typography variant="body2" fontWeight={600}>
-          {LIVE_PREDICTION_EVENT_LABELS[event.name] ?? label(event.name)}
+          {matchdayLabel ??
+            LIVE_PREDICTION_EVENT_LABELS[event.name] ??
+            label(event.name)}
         </Typography>
         <Typography variant="caption" color="text.secondary">
           {stamp(event.at)} · {label(event.source)}

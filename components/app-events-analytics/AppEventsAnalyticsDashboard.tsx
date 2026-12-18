@@ -50,6 +50,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   feed: 'Feed',
   live: 'Live',
   live_predictions: 'Live Predictions',
+  matchday: 'Your Match Day',
   live_challenge: 'Live Challenge',
   matches: 'Matches',
   prediction_markets: 'Prediction Markets',
